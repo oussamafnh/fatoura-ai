@@ -39,19 +39,11 @@ function Kpi({ label, hint, children }: { label: string; hint?: string; children
 }
 
 const count = (value: number) => String(Math.round(value));
-const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 function Kpis({ stats }: { stats: Stats }) {
   const money = useCallback((value: number) => formatAmount(value), []);
-  const shares = [stats.untouched.vendor, stats.untouched.date, stats.untouched.total];
-  const known = shares.filter((value): value is number => value !== null);
-  const kept = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
-  const detail = ["vendor", "date", "total"]
-    .map((name, i) => `${name} ${shares[i] === null ? "–" : percent(shares[i])}`)
-    .join(" · ");
-
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-3">
       <Kpi label="Total spent" hint={stats.currency}>
         <CountUp value={stats.total} format={money} />
       </Kpi>
@@ -60,9 +52,6 @@ function Kpis({ stats }: { stats: Stats }) {
       </Kpi>
       <Kpi label="Average receipt" hint={stats.currency}>
         <CountUp value={stats.count ? stats.total / stats.count : 0} format={money} />
-      </Kpi>
-      <Kpi label="Machine values kept" hint={detail}>
-        {kept === null ? "–" : <CountUp value={kept} format={percent} />}
       </Kpi>
     </div>
   );
@@ -188,8 +177,8 @@ export function Overview() {
         />
       ) : !data ? (
         <div role="status" aria-label="Loading overview" className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-28" />
             ))}
           </div>
