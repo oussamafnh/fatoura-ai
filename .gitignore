@@ -1,0 +1,25 @@
+# Data (your own receipts must never reach Git)
+data/
+# Environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+mlruns/
+# Secrets
+.env
+*.key
+secrets*
+# Local databases
+*.db
+*.sqlite3
+.venv-gpu/
+
+# Web
+node_modules/
+.next/
+web/out/
+web/next-env.d.ts
+*.tsbuildinfo

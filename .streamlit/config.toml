@@ -1,0 +1,10 @@
+[browser]
+# Do not send usage statistics to Streamlit.
+gatherUsageStats = false
+
+[server]
+# Only this computer can open the app (not other machines on the network).
+address = "localhost"
+# Do not ask for an e-mail address on first start.
+showEmailPrompt = false
+maxUploadSize = 20

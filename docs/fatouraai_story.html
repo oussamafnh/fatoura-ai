@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FatouraAI: the project story</title>
+<style>
+:root{
+  --bg:#ffffff;--fg:#111111;--muted:#666666;--line:#e5e5e5;--card:#fafafa;--accent:#0b6bcb;--accent-soft:#e8f1fc;
+  --ok:#1a7f4b;--ok-soft:#e6f4ec;--warn:#9a5b00;--warn-soft:#fdf3e1;--todo:#777;--todo-soft:#f0f0f0;--code:#f4f4f5;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --serif:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,"Times New Roman",serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  --bg:#0a0a0a;--fg:#ededed;--muted:#a1a1a1;--line:#2a2a2a;--card:#111111;--accent:#5aa9ff;--accent-soft:#10233b;
+  --ok:#4cc38a;--ok-soft:#0f2a1d;--warn:#f0b04a;--warn-soft:#2b2110;--todo:#9a9a9a;--todo-soft:#1c1c1c;--code:#1a1a1a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:20px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.topbar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:1180px;margin:auto;padding:10px 24px;display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:700;letter-spacing:-.01em}
+button.toggle{font-family:var(--sans);font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:5px 10px;cursor:pointer}
+.layout{max-width:1180px;margin:auto;padding:0 24px;display:grid;grid-template-columns:230px minmax(0,720px);gap:56px;justify-content:center}
+nav.toc{position:sticky;top:56px;align-self:start;max-height:calc(100vh - 70px);overflow:auto;font-family:var(--sans);font-size:14px;padding:32px 0}
+nav.toc .t{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:5px 10px;border-left:2px solid var(--line)}
+nav.toc a:hover{color:var(--fg)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--accent);font-weight:600}
+main{padding-bottom:120px;min-width:0}
+.hero{padding:64px 0 24px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.hero h1{font-family:var(--sans);font-size:clamp(34px,6vw,54px);line-height:1.08;letter-spacing:-.03em;margin:0 0 16px}
+.hero p.lead{font-size:24px;color:var(--muted);margin:0 0 22px;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:8px;font-family:var(--sans);font-size:13px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--card)}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent;font-weight:600}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.updated{font-family:var(--sans);font-size:13px;color:var(--muted);margin-top:16px}
+h2{font-family:var(--sans);font-size:34px;letter-spacing:-.02em;line-height:1.15;margin:72px 0 12px}
+h2 .n{color:var(--muted);font-weight:400;margin-right:8px}
+h3{font-family:var(--sans);font-size:21px;margin:34px 0 6px;letter-spacing:-.01em}
+p{margin:0 0 18px}
+code{font-family:var(--mono);font-size:.82em;background:var(--code);padding:2px 6px;border-radius:5px}
+pre{font-family:var(--mono);font-size:14px;line-height:1.5;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:16px;overflow:auto;margin:0 0 22px}
+pre code{background:none;padding:0;font-size:inherit}
+ul,ol{padding-left:24px;margin:0 0 18px}
+li{margin-bottom:6px}
+.card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:18px 20px;margin:22px 0;font-family:var(--sans);font-size:16px;line-height:1.55}
+.card.note{border-left:4px solid var(--accent)}
+.card.warn{border-left:4px solid var(--warn);background:var(--warn-soft)}
+.card .h{font-weight:700;margin-bottom:4px}
+.card p{margin:0 0 8px}
+.card p:last-child{margin:0}
+figure{margin:28px 0}
+figure svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+figcaption{font-family:var(--sans);font-size:14px;color:var(--muted);margin-top:8px}
+svg text{font-family:var(--sans);fill:var(--fg)}
+svg .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+svg .acc{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+svg .dim{fill:var(--todo-soft);stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 4}
+svg .ln{stroke:var(--muted);stroke-width:1.6;fill:none}
+svg .sm{font-size:12px;fill:var(--muted)}
+svg .md{font-size:14px;font-weight:600}
+.ms{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0}
+.ms .m{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card);font-family:var(--sans);font-size:15px;line-height:1.45}
+.ms .m b{display:block;font-size:16px;margin-bottom:4px}
+.badge{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;margin-bottom:8px;font-weight:600}
+.badge.done{background:var(--ok-soft);color:var(--ok)}
+.badge.prog{background:var(--warn-soft);color:var(--warn)}
+.badge.todo{background:var(--todo-soft);color:var(--todo)}
+.math{font-family:var(--sans);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:22px 0;font-size:17px}
+.math math{font-size:1.25em}
+.math .ex{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:16px}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:15px;margin:20px 0}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.log{border-left:2px solid var(--line);margin:22px 0 22px 6px;padding-left:22px;font-family:var(--sans);font-size:16px;line-height:1.55}
+.log .e{position:relative;margin-bottom:22px}
+.log .e::before{content:"";position:absolute;left:-29px;top:7px;width:11px;height:11px;border-radius:50%;background:var(--accent)}
+.log .e b{display:block}
+dl{font-family:var(--sans);font-size:16px}
+dt{font-weight:700;margin-top:14px}
+dd{margin:2px 0 0;color:var(--muted)}
+footer{margin-top:80px;padding-top:20px;border-top:1px solid var(--line);font-family:var(--sans);font-size:13px;color:var(--muted)}
+@media (max-width:960px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:0}
+  nav.toc{position:static;max-height:none;padding:16px 0 0;border-bottom:1px solid var(--line)}
+  nav.toc a{display:inline-block;border-left:none;padding:3px 8px}
+  .ms{grid-template-columns:1fr}
+  body{font-size:18px}
+  h2{font-size:28px}
+}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="in"><span class="brand">FatouraAI</span><button class="toggle" id="themeBtn" type="button" aria-label="Switch light or dark mode">Dark / Light</button></div></div>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Table of contents">
+  <div class="t">On this page</div>
+  <a href="#building">1. What we are building</a>
+  <a href="#picture">2. The big picture</a>
+  <a href="#milestones">3. Milestones</a>
+  <a href="#data">4. Data</a>
+  <a href="#ocr">5. OCR explained</a>
+  <a href="#rules">6. The rules</a>
+  <a href="#measure">7. How we measure</a>
+  <a href="#results">8. Results so far</a>
+  <a href="#log">9. Decision log</a>
+  <a href="#next">10. What is next</a>
+  <a href="#glossary">11. Glossary</a>
+</nav>
+<main>
+<header class="hero">
+  <h1>FatouraAI: how a receipt becomes three numbers you can trust</h1>
+  <p class="lead">Upload a Moroccan receipt or invoice. Get the vendor, the date and the total. Fix them if they are wrong. See where your money goes.</p>
+  <div class="chips">
+    <span class="chip warn">Milestone 3 in progress</span>
+    <span class="chip ok">Milestones 1 and 2 done</span>
+    <span class="chip">Phase 1: Python + Streamlit</span>
+    <span class="chip">Test set not scored yet</span>
+  </div>
+  <div class="updated">Last updated 2026-12-13</div>
+</header>
+
+<section id="building">
+<h2><span class="n">1</span>What we are building</h2>
+<p>FatouraAI is a small app. In French, <i>facture</i> means invoice, and in Morocco many are written in French or Arabic.</p>
+<p>The flow is simple:</p>
+<ol>
+<li>You upload a receipt or invoice (JPG, PNG or PDF).</li>
+<li>The app finds three things: <b>vendor</b>, <b>date</b> and <b>total</b>.</li>
+<li>It shows them next to the image.</li>
+<li>You correct anything that is wrong.</li>
+<li>You save. The app draws spending charts.</li>
+</ol>
+<p>Later we add more fields: HT, TVA and TTC (price before tax, tax, price with tax), the ICE (the company's tax number in Morocco), line items and expense categories. We also add Arabic.</p>
+<h3>Two phases</h3>
+<p><b>Phase 1 (now)</b>: Python, Streamlit for the screen, SQLite for storage. <b>Phase 2 (only when we decide)</b>: FastAPI, Next.js, PostgreSQL and Docker.</p>
+<div class="card note"><div class="h">Why phase 2 will be easy</div>
+<p>All the AI code lives in <code>src/</code> and has no Streamlit code inside. In phase 2, FastAPI simply calls the same functions. No rewrite.</p></div>
+<h3>How we work</h3>
+<p>A "boss" (Claude) plans and checks. Agents do the work: data, ocr, ml, app, reviewer and docs. Three rules matter most:</p>
+<ul>
+<li>Nothing counts as done until it has been run and tested.</li>
+<li>No invented numbers. Every number comes from code that ran.</li>
+<li>We never tune on the test set. More on that in section 4.</li>
+</ul>
+</section>
+
+<section id="picture">
+<h2><span class="n">2</span>The big picture</h2>
+<p>A receipt goes through a chain of small steps. Each step has one job. If one step is weak, we can improve it without touching the others.</p>
+<figure>
+<svg viewBox="0 0 760 310" role="img" aria-label="Pipeline from image to charts">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+<rect class="box" x="10" y="20" width="110" height="64" rx="10"/><text class="md" x="65" y="48" text-anchor="middle">Image</text><text class="sm" x="65" y="68" text-anchor="middle">JPG, PNG, PDF</text>
+<rect class="dim" x="150" y="20" width="120" height="64" rx="10"/><text class="md" x="210" y="48" text-anchor="middle">Cleaning</text><text class="sm" x="210" y="68" text-anchor="middle">optional, not built</text>
+<rect class="acc" x="300" y="20" width="120" height="64" rx="10"/><text class="md" x="360" y="48" text-anchor="middle">OCR</text><text class="sm" x="360" y="68" text-anchor="middle">PaddleOCR</text>
+<rect class="acc" x="450" y="20" width="130" height="64" rx="10"/><text class="md" x="515" y="48" text-anchor="middle">Rules</text><text class="sm" x="515" y="68" text-anchor="middle">vendor, date, total</text>
+<rect class="box" x="610" y="20" width="130" height="64" rx="10"/><text class="md" x="675" y="48" text-anchor="middle">Validation</text><text class="sm" x="675" y="68" text-anchor="middle">sanity checks</text>
+<path class="ln" d="M120 52H148" marker-end="url(#ar)"/><path class="ln" d="M270 52H298" marker-end="url(#ar)"/><path class="ln" d="M420 52H448" marker-end="url(#ar)"/><path class="ln" d="M580 52H608" marker-end="url(#ar)"/>
+<path class="ln" d="M675 84V130H110V158" marker-end="url(#ar)"/>
+<rect class="box" x="10" y="160" width="200" height="64" rx="10"/><text class="md" x="110" y="188" text-anchor="middle">User review</text><text class="sm" x="110" y="208" text-anchor="middle">image next to the fields</text>
+<rect class="box" x="270" y="160" width="190" height="64" rx="10"/><text class="md" x="365" y="188" text-anchor="middle">SQLite</text><text class="sm" x="365" y="208" text-anchor="middle">saved, corrected values</text>
+<rect class="box" x="520" y="160" width="220" height="64" rx="10"/><text class="md" x="630" y="188" text-anchor="middle">Spending charts</text><text class="sm" x="630" y="208" text-anchor="middle">by month, by vendor</text>
+<path class="ln" d="M210 192H268" marker-end="url(#ar)"/><path class="ln" d="M460 192H518" marker-end="url(#ar)"/>
+<text class="sm" x="10" y="256">Blue = built and running (OCR, rules). Dashed = not built yet. Plain = planned.</text>
+<text class="sm" x="10" y="278">Milestone 5 will add a trained model next to the rules, scored on the same test set.</text>
+</svg>
+<figcaption>The FatouraAI pipeline. The blue steps exist today.</figcaption>
+</figure>
+<p>The OCR step is where the picture turns into text. Section 5 shows what it returns.</p>
+</section>
+
+<section id="milestones">
+<h2><span class="n">3</span>Milestones tracker</h2>
+<p>We work on one milestone at a time. The next one starts only after Oussama approves.</p>
+<div class="ms">
+<div class="m"><span class="badge done">Done</span><b>1. Setup</b>Python environment, folders. PaddleOCR on CPU reads a fake receipt and the test passes.</div>
+<div class="m"><span class="badge done">Done</span><b>2. Data</b>Public dataset chosen (SROIE), labels and a fixed split built, exploration notebook written.</div>
+<div class="m"><span class="badge prog">In progress</span><b>3. Baseline</b>OCR plus simple rules. Goal: an F1 score for vendor, date and total on the locked test set.</div>
+<div class="m"><span class="badge todo">Not started</span><b>4. App</b>Upload, review, correct, save, charts. Done when the full flow works.</div>
+<div class="m"><span class="badge todo">Not started</span><b>5. Model</b>Fine-tune LayoutLMv3 and compare it with the baseline on the same test set.</div>
+<div class="m"><span class="badge todo">Not started</span><b>6. Finish</b>Error analysis, tests, README with results, demo.</div>
+</div>
+</section>
+
+<section id="data">
+<h2><span class="n">4</span>Data</h2>
+<h3>The public dataset: SROIE</h3>
+<p>To measure a system you need receipts where you already know the right answer. Those known answers are called <b>labels</b> (or "gold").</p>
+<p>We use <b>SROIE</b>, a standard benchmark for this exact task. We read it from a Hugging Face copy (<code>mp-02/sroie</code>). It has <b>973 receipts</b>. It is about 103 MB, so downloads are fast.</p>
+<p>We looked at CORD too and rejected it. Section 9 says why.</p>
+<div class="card warn"><div class="h">Licence: not verified</div>
+<p>We could not find a licence for the SROIE images. So we treat them as <b>research use only</b>. We do not redistribute them, and <code>data/</code> stays out of Git.</p></div>
+<h3>The split, and why the test set is locked</h3>
+<p>We cut the receipts into three piles:</p>
+<ul>
+<li><b>Train</b> (526): the system learns from these. The rule writer looks at these too.</li>
+<li><b>Validation</b> (93): used to try ideas and compare versions while we build.</li>
+<li><b>Test</b> (347): used once, at the end, to report the honest score.</li>
+<li><b>Excluded</b> (7): removed on purpose, see below.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 760 190" role="img" aria-label="Split of 973 receipts">
+<text class="md" x="10" y="24">973 receipts, cut into piles (widths roughly to scale)</text>
+<rect class="acc" x="10" y="40" width="401" height="46" rx="6"/><text class="md" x="210" y="68" text-anchor="middle">Train 526</text>
+<rect class="box" x="411" y="40" width="71" height="46" rx="6"/><text class="md" x="446" y="68" text-anchor="middle">Val 93</text>
+<rect class="box" x="482" y="40" width="265" height="46" rx="6" style="stroke:var(--warn);stroke-width:2"/><text class="md" x="614" y="68" text-anchor="middle">Test 347 (locked)</text>
+<text class="sm" x="210" y="108" text-anchor="middle">learn from these</text>
+<text class="sm" x="446" y="108" text-anchor="middle">tune here</text>
+<text class="sm" x="614" y="108" text-anchor="middle">look only at the end</text>
+<text class="sm" x="10" y="140">Excluded: 7 receipts (too thin to draw). They were exact copies of test images.</text>
+<text class="sm" x="10" y="164">Rule: never train or tune on the test set. If you do, the final score is flattering and useless.</text>
+</svg>
+<figcaption>Train 526 + validation 93 + test 347 + excluded 7 = 973.</figcaption>
+</figure>
+<p><b>Why lock the test set?</b> Think of an exam. If you study the exam questions, a high mark says nothing about what you know. The same is true for a model or a rule set. If we tweak a rule until the test score goes up, the score no longer tells us how the system behaves on new receipts. That mistake is called <b>data leakage</b>.</p>
+<h3>Duplicate images: a leak we found and fixed</h3>
+<p>We compared a fingerprint of every image (a SHA-256 hash). Result: <b>7 images in train or validation were exact copies of test images</b>. If we kept them, the system could "see" test receipts while learning. We marked the 7 as <code>excluded</code> and did not delete any file.</p>
+<h3>A seeded random split</h3>
+<p>The validation set was picked at random from the original train part, using a fixed <b>seed</b> (<code>42</code>). A seed makes the "random" choice repeatable. Same seed, same split, on any computer. Without it, every run would give a different split and scores could not be compared.</p>
+<div class="card note"><div class="h">Same copies stay together</div>
+<p>Identical images were grouped before shuffling, so a copy cannot land in train while its twin lands in validation.</p></div>
+<h3>Label quality: noisy</h3>
+<p>The labels in this copy come from <b>tagged words</b> (each word has a tag like COMPANY, DATE, TOTAL). They are not the official answer files. Tags are sometimes partial or wrong. We checked 10 random receipts by eye: <b>7 were fully right</b>. Problems seen: a missing vendor, a total that was really the sub-total, a split word. Ten receipts is a tiny sample, so this is a rough guide, not an error rate.</p>
+<p>Some receipts have no label for a field. Out of 973: <b>25</b> without vendor, <b>16</b> without date, <b>3</b> without total. The scorer skips them for that field.</p>
+<p>The images are also small: resized to 512 px high. That can make OCR weaker.</p>
+<h3>Our own Moroccan receipts</h3>
+<p>SROIE is mostly English-style printed receipts. FatouraAI is for Morocco. So Oussama collected <b>31 Moroccan receipts and invoices</b>. Many are invoices addressed to one client, so the vendor is the <i>issuer</i> and not the client.</p>
+<ul>
+<li><b>21 dev</b> receipts: we may look at them while building.</li>
+<li><b>10 test</b> receipts: locked, like the SROIE test set. Split chosen with seed 42.</li>
+</ul>
+<p>Oussama labels them by hand. <b>These labels are not done yet.</b> They stay private and never go in Git.</p>
+</section>
+
+<section id="ocr">
+<h2><span class="n">5</span>OCR explained</h2>
+<p><b>OCR</b> (optical character recognition) turns a picture of text into text a computer can read. We use <b>PaddleOCR</b>.</p>
+<p>It does not return one big block. It returns many small pieces, one per text line. Each piece has three things:</p>
+<pre><code>{
+  "text":       "TOTAL TTC",
+  "confidence": 0.98,
+  "box":        [[40, 610], [210, 610], [210, 640], [40, 640]]
+}</code></pre>
+<ul>
+<li><b>text</b>: what the OCR read.</li>
+<li><b>confidence</b>: how sure the OCR is, from 0 to 1.</li>
+<li><b>box</b>: four corner points (x, y) of where the text sits on the image.</li>
+</ul>
+<p>The box matters a lot. A receipt is like a table. The word "TOTAL" and its amount often sit in two separate pieces. Only the positions tell us they are on the same row.</p>
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="A made-up receipt with OCR boxes">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+<rect class="box" x="20" y="14" width="300" height="222" rx="8"/>
+<rect class="acc" x="70" y="28" width="200" height="26" rx="4"/><text class="md" x="170" y="46" text-anchor="middle">SUPERMARCHE ATLAS</text>
+<rect class="acc" x="70" y="66" width="130" height="22" rx="4"/><text class="sm" x="135" y="82" text-anchor="middle">Date: 15/09/2022</text>
+<rect class="acc" x="40" y="130" width="110" height="22" rx="4"/><text class="sm" x="95" y="146" text-anchor="middle">Pain 2 x 1,50</text>
+<rect class="acc" x="250" y="130" width="50" height="22" rx="4"/><text class="sm" x="275" y="146" text-anchor="middle">3,00</text>
+<rect class="acc" x="40" y="196" width="110" height="24" rx="4"/><text class="sm" x="95" y="213" text-anchor="middle">TOTAL TTC</text>
+<rect class="acc" x="230" y="196" width="70" height="24" rx="4"/><text class="sm" x="265" y="213" text-anchor="middle">16,95</text>
+<path class="ln" d="M320 130H380" marker-end="url(#ar2)"/>
+<text class="md" x="390" y="40">What the OCR hands to the rules</text>
+<text class="sm" x="390" y="66">1. "SUPERMARCHE ATLAS"  conf 0.97  near the top</text>
+<text class="sm" x="390" y="90">2. "Date: 15/09/2022"  conf 0.95  under it</text>
+<text class="sm" x="390" y="114">3. "Pain 2 x 1,50"  conf 0.91  left column</text>
+<text class="sm" x="390" y="138">4. "3,00"  conf 0.93  right column</text>
+<text class="sm" x="390" y="162">5. "TOTAL TTC"  conf 0.98  left, bottom</text>
+<text class="sm" x="390" y="186">6. "16,95"  conf 0.96  right, same row as 5</text>
+<text class="sm" x="390" y="226">Made-up receipt and made-up confidences, for illustration only.</text>
+</svg>
+<figcaption>Each blue box is one OCR piece. Pieces 5 and 6 are on the same row, so the rules can pair them.</figcaption>
+</figure>
+<h3>The confidence score</h3>
+<p>Confidence is a number from 0 to 1. Near 1 means "I am quite sure". Near 0 means "this is a guess".</p>
+<p>Example (made-up): a blurry line gives <code>0.54</code>, a clean one gives <code>0.98</code>. The first deserves a second look from the user. It is not a probability that we checked on our data. Treat it as a hint.</p>
+<h3>Known limits, said honestly</h3>
+<ul>
+<li>We run OCR on <b>CPU only</b> (the PaddlePaddle CPU build). An RTX 2060 exists but is not used. Moving to GPU needs a PyTorch GPU download of about 3 GB, so we postponed it.</li>
+<li>It is slow: about <b>2 to 3 minutes</b> for a large Moroccan image and about <b>30 seconds</b> for a SROIE image.</li>
+<li>A bug in PaddlePaddle 3.3.1 forced us to turn off an acceleration option (<code>enable_mkldnn=False</code>).</li>
+<li>OCR results are saved to JSON files, so each image needs OCR only once.</li>
+</ul>
+<p>This speed limit is also why only part of the SROIE validation set has been scored so far (section 8).</p>
+</section>
+
+<section id="rules">
+<h2><span class="n">6</span>The rules</h2>
+<p>Milestone 3 is a <b>baseline</b>: no machine learning, only readable rules. A baseline is the simple version you must beat later. If LayoutLMv3 cannot beat simple rules, it is not worth the extra complexity.</p>
+<p>The code is in <code>src/extract.py</code> and is covered by <b>51 tests</b> that pass.</p>
+<h3>Step 0 and 1: from pieces to rows</h3>
+<p>We sort the OCR pieces from top to bottom, then glue the pieces that sit on the same row into one line of text. We use the boxes for this: two pieces are on the same row when their vertical centres are close.</p>
+<h3>Total</h3>
+<p>Many numbers on a receipt look like a total. The rule is: look for keywords, from the best keyword to the weakest. The first level that has a candidate wins.</p>
+<table>
+<tr><th>Priority</th><th>Keywords</th><th>Why</th></tr>
+<tr><td>1 (best)</td><td><code>NET A PAYER</code></td><td>What the client really pays</td></tr>
+<tr><td>2</td><td><code>TOTAL TTC</code></td><td>Total with tax</td></tr>
+<tr><td>3</td><td><code>TOTAL</code></td><td>Plain total</td></tr>
+<tr><td>4</td><td><code>MONTANT</code></td><td>"Amount"</td></tr>
+<tr><td>5 (last resort)</td><td><code>SUBTOTAL</code></td><td>A shop with no tax may print only a sub-total</td></tr>
+</table>
+<p>Lines about <b>HT</b> (before tax), <b>TVA</b> (tax), cash given or change are ignored, because their amounts are not what you pay.</p>
+<p>Where is the amount? The code looks in this order: inside the same piece, then to the right on the same row, then just below in the same column, then on the next row. These steps use the box positions from section 5.</p>
+<h3>Date</h3>
+<p>Regular expressions find date shapes: <code>15/09/2022</code>, <code>15-09-22</code>, <code>2022-09-15</code>, and month names such as <code>5 FEB 2018</code> or <code>5 JANV 2022</code> (English and French months). Times like 12:45 never match. Candidates get points: a bonus when the word DATE is on the same row or just above, a penalty for words like "echeance" (due date) or "livraison" (delivery). Lines about phone numbers are ignored.</p>
+<h3>Vendor</h3>
+<p>The vendor is the hardest field. The rule keeps the first ten lines and removes lines that cannot be a shop name: phones, addresses, dates, tax ids, words like FACTURE or TICKET. Each remaining line gets a score. Higher on the page is better. More letters is better. High OCR confidence is better. Big text is better. Words like SARL, SDN BHD or RESTAURANT give a bonus. The best score wins.</p>
+<div class="card note"><div class="h">Why rules first?</div>
+<p>They are fast, easy to explain and easy to debug. Each mistake has a visible reason. They also give us a score to compare against later (section 10).</p></div>
+</section>
+
+<section id="measure">
+<h2><span class="n">7</span>How we measure</h2>
+<p>A number only helps if you know exactly how it was computed. The scorer is in <code>src/evaluate.py</code>.</p>
+<h3>Step 1: clean both sides before comparing</h3>
+<p><code>RM 12.00</code> and <code>12,00</code> are the same total. <code>05/02/2018</code> and <code>5 FEB 2018</code> are the same date. A plain text comparison would call them different. So we normalise first:</p>
+<ul>
+<li><b>Total</b>: becomes a number (a float).</li>
+<li><b>Date</b>: becomes ISO format <code>YYYY-MM-DD</code>. Day first by default (Morocco). If the day-first reading is impossible because the day is above 12, for example <code>03/25/2018</code>, we try month-first.</li>
+<li><b>Vendor</b>: upper case, no punctuation, extra spaces removed.</li>
+</ul>
+<h3>Amounts: <code>1.234,50</code> or <code>1,234.50</code>?</h3>
+<p>French style writes <code>1.234,50</code> and English style writes <code>1,234.50</code>. Both mean one thousand two hundred thirty-four and fifty cents. The rule:</p>
+<ul>
+<li>Both <code>.</code> and <code>,</code> appear: the <b>last</b> one is the decimal point. <code>1.234,50</code> gives 1234.50. <code>1,234.50</code> gives 1234.50.</li>
+<li>Only one kind, repeated: it is a thousands separator. <code>1,234,567</code> gives 1234567.</li>
+<li>Only one kind, once: if exactly 3 digits follow it, it is a thousands separator, so <code>1,234</code> gives 1234. Otherwise it is the decimal point, so <code>123,50</code> gives 123.50.</li>
+</ul>
+<p>Currency words (MAD, DH, RM, EUR...) are stripped first.</p>
+<h3>Step 2: only count receipts that have a label</h3>
+<p>If the gold label for a field is missing, there is nothing to compare, so that receipt is skipped for that field. Each field is scored on its own.</p>
+<h3>Step 3: precision, recall, F1</h3>
+<p>For one field we count three things:</p>
+<ul>
+<li><b>n_gold</b>: receipts with a true label (what we should find).</li>
+<li><b>n_pred</b>: of those, receipts where the system gave an answer.</li>
+<li><b>n_correct</b>: of those, answers equal to the true label after cleaning.</li>
+</ul>
+<div class="math">
+<div>
+<math display="block"><mrow><mi>precision</mi><mo>=</mo><mfrac><mi>n_correct</mi><mi>n_pred</mi></mfrac></mrow></math>
+<math display="block"><mrow><mi>recall</mi><mo>=</mo><mfrac><mi>n_correct</mi><mi>n_gold</mi></mfrac></mrow></math>
+<math display="block"><mrow><mi>F1</mi><mo>=</mo><mfrac><mrow><mn>2</mn><mo>&#x00D7;</mo><mi>P</mi><mo>&#x00D7;</mo><mi>R</mi></mrow><mrow><mi>P</mi><mo>+</mo><mi>R</mi></mrow></mfrac></mrow></math>
+</div>
+<p><b>In plain words.</b> Precision: when the system answers, how often is it right? Recall: out of everything it should have found, how much did it find right? F1 is one number that blends both. It is the <b>harmonic mean</b>, which punishes a big gap: you cannot get a high F1 with great precision and awful recall.</p>
+<div class="ex"><b>Worked example (made-up numbers).</b> 10 receipts have a true total. The system answers on 8 of them. 6 of those answers are right.
+<ul>
+<li>Precision = 6 / 8 = <b>0.75</b></li>
+<li>Recall = 6 / 10 = <b>0.60</b></li>
+<li>F1 = 2 &#215; 0.75 &#215; 0.60 / (0.75 + 0.60) = 0.90 / 1.35 = <b>0.667</b></li>
+</ul>
+Compare with a plain average: (0.75 + 0.60) / 2 = 0.675. The F1 is a bit lower, because it leans toward the weaker number.</div>
+</div>
+<div class="card note"><div class="h">Silence versus a wrong answer</div>
+<p>A <b>missing</b> answer lowers recall only. The system claimed nothing, so it cannot be wrong. A <b>wrong</b> answer lowers both precision and recall: it claimed something false and also missed the right value. So guessing is not free, and staying silent is not free either.</p></div>
+<h3>Macro F1</h3>
+<p>The <b>macro F1</b> is the plain average of the three field F1 values (vendor, date, total). Example (made-up): F1 of 0.50, 0.90 and 0.70 gives (0.50 + 0.90 + 0.70) / 3 = <b>0.70</b>.</p>
+<h3>Why exact match is harsh for vendors</h3>
+<p>OCR makes small typing slips. If the true vendor is <code>SUPERMARCHE ATLAS</code> and OCR reads <code>SUPERMARCHE ATLA5</code>, one wrong character makes the exact match fail, even though a person would call it correct.</p>
+<p>So we also report an extra number, <code>vendor_fuzzy</code>. It uses a <b>similarity ratio</b> from Python's <code>difflib</code>:</p>
+<div class="math">
+<math display="block"><mrow><mi>ratio</mi><mo>=</mo><mfrac><mrow><mn>2</mn><mo>&#x00D7;</mo><mi>M</mi></mrow><mi>T</mi></mfrac></mrow></math>
+<p>M is the number of matching characters. T is the total number of characters in both texts.</p>
+<div class="ex"><b>Worked example (made-up).</b> Both texts have 17 characters, so T = 34. Everything matches except the last character, so M = 16. Ratio = 2 &#215; 16 / 34 = <b>0.94</b>. We count a vendor as fuzzy-correct when the ratio is at least <b>0.90</b>.</div>
+</div>
+<p>The fuzzy number is a side view. The main score stays the strict exact match, so we cannot flatter ourselves.</p>
+</section>
+
+<section id="results">
+<h2><span class="n">8</span>Results so far</h2>
+<div class="card warn"><div class="h">Read this before the numbers</div>
+<p><b>These are early development numbers.</b> They are optimistic, from a tiny sample, and they are <b>not final</b>.</p>
+<ul>
+<li>The rules were written while looking at these receipts, so the scores are flattered.</li>
+<li>Only about 58 SROIE validation receipts have been through OCR so far (the OCR run is slow, section 5).</li>
+<li>The SROIE labels are noisy (section 4).</li>
+<li>The SROIE test set (347) has <b>not been scored yet</b>. The 10 locked Moroccan test receipts have not been used.</li>
+<li>No score exists yet for Moroccan receipts. Their hand labels are not done.</li>
+</ul></div>
+<h3>SROIE validation, about 58 receipts with OCR</h3>
+<table>
+<tr><th>Field</th><th class="num">F1</th></tr>
+<tr><td>Vendor</td><td class="num">0.38</td></tr>
+<tr><td>Date</td><td class="num">0.92</td></tr>
+<tr><td>Total</td><td class="num">0.71</td></tr>
+</table>
+<p>Date is easy: a date has a clear shape. Total is decent. Vendor is weak: a shop name has no fixed shape, labels are partial, and strict matching punishes OCR slips.</p>
+<h3>Seven Moroccan dev receipts, checked by eye</h3>
+<table>
+<tr><th>Field</th><th class="num">Right</th></tr>
+<tr><td>Date</td><td class="num">7 of 7</td></tr>
+<tr><td>Total</td><td class="num">7 of 7</td></tr>
+<tr><td>Vendor</td><td class="num">about 4 to 5 of 7</td></tr>
+</table>
+<p>This is <b>not a score</b>. It is a person looking at seven receipts. It tells us the rules are heading in the right direction, nothing more.</p>
+<p>The pattern matches SROIE: dates and totals are fine, vendors are hard.</p>
+</section>
+
+<section id="log">
+<h2><span class="n">9</span>Decision log</h2>
+<p>What happened, and why we decided what we decided. This is the part to rehearse for interviews.</p>
+<div class="log">
+<div class="e"><b>Chose SROIE over CORD</b>CORD has no vendor and no date labels (only the total), and it is about 2.3 GB. SROIE has all three fields and is about 103 MB. With CORD we could score only one of our three fields.</div>
+<div class="e"><b>Dropped 7 duplicate images</b>Seven train or validation images were exact copies of test images. Keeping them would have leaked test data into training. We marked them <code>excluded</code>, with Oussama's approval, and kept the files.</div>
+<div class="e"><b>Stopped the slow SROIE OCR run and focused on Moroccan receipts</b>OCR on CPU takes about 30 seconds per SROIE image. The product is for Morocco, so time is better spent on Moroccan receipts. This is why only about 58 SROIE validation receipts have OCR so far.</div>
+<div class="e"><b>A batch kept restarting and froze the laptop</b>We stopped it and limited CPU use. Lesson: long jobs need a cap on CPU and a way to resume (OCR results are cached per image).</div>
+<div class="e"><b>Postponed the GPU idea</b>An RTX 2060 is available, but the PyTorch GPU download is about 3 GB and the setup is a risk. We decided to finish the baseline on CPU first.</div>
+<div class="e"><b>Turned off <code>enable_mkldnn</code></b>A bug in PaddlePaddle 3.3.1 forced this. It is a known cost in speed.</div>
+<div class="e"><b>Score only receipts that have a real label</b>If the gold label is missing we cannot judge, so the receipt is skipped for that field. We report the counts so nobody is misled.</div>
+</div>
+</section>
+
+<section id="next">
+<h2><span class="n">10</span>What is next</h2>
+<ol>
+<li><b>Labels for the Moroccan receipts.</b> Oussama fills vendor, date, total by hand for 21 dev and 10 test receipts. The labels stay private.</li>
+<li><b>Baseline scores.</b> Run the rules on the full SROIE test set and, later, the 10 locked Moroccan test receipts. Score once, report honestly, with error analysis.</li>
+<li><b>Milestone 4, the app.</b> Streamlit screen: upload, review next to the image, correct, save to SQLite, charts.</li>
+<li><b>Milestone 5, LayoutLMv3.</b> A model that reads both the words and where they sit on the page. We fine-tune it and compare it with the rules <b>on the same test set</b>. If it does not win, we say so.</li>
+<li><b>Milestone 6, finish.</b> Tests, error analysis, README with results and licences, demo.</li>
+<li><b>Phase 2, only when asked.</b> FastAPI + Next.js + PostgreSQL + Docker, reusing the same <code>src/</code> code.</li>
+</ol>
+<p>Open question: the SROIE licence terms are still unverified. Someone has to register on the official site and read them.</p>
+</section>
+
+<section id="glossary">
+<h2><span class="n">11</span>Glossary</h2>
+<dl>
+<dt>OCR</dt><dd>Optical character recognition. Turns an image of text into text.</dd>
+<dt>Confidence</dt><dd>A number from 0 to 1 from the OCR. How sure it is about one line.</dd>
+<dt>Label / gold</dt><dd>The true answer for a receipt, used to score the system.</dd>
+<dt>Baseline</dt><dd>A simple first version. Later models must beat it.</dd>
+<dt>Training set</dt><dd>Receipts the system learns from.</dd>
+<dt>Validation set</dt><dd>Receipts used to compare ideas while building.</dd>
+<dt>Test set</dt><dd>Receipts used once, at the end, for the honest score. Locked.</dd>
+<dt>Data leakage</dt><dd>When information from the test set sneaks into training or tuning. It makes scores look better than they are.</dd>
+<dt>Seed</dt><dd>A fixed number that makes a random choice repeatable.</dd>
+<dt>Normalise</dt><dd>Turn different spellings of the same value into one form before comparing.</dd>
+<dt>Precision</dt><dd>When the system answers, how often it is right.</dd>
+<dt>Recall</dt><dd>Of all right answers to find, how many it found.</dd>
+<dt>F1</dt><dd>Harmonic mean of precision and recall.</dd>
+<dt>Macro F1</dt><dd>The plain average of the F1 of each field.</dd>
+<dt>Fuzzy ratio</dt><dd>A 0 to 1 similarity between two texts that forgives small typos.</dd>
+<dt>HT / TVA / TTC</dt><dd>Price before tax / tax (VAT) / price with tax.</dd>
+<dt>ICE</dt><dd>Moroccan company identifier printed on invoices.</dd>
+<dt>SROIE, CORD</dt><dd>Two public receipt datasets.</dd>
+<dt>LayoutLMv3</dt><dd>A model that reads words and their positions on the page. Planned for milestone 5.</dd>
+<dt>Streamlit, FastAPI, SQLite</dt><dd>Phase 1 screen tool; phase 2 web API; the small file database we use first.</dd>
+</dl>
+</section>
+<footer>FatouraAI project story. Last updated 2026-12-13. Numbers come from code that ran or from project files; anything not verified is marked as such.</footer>
+</main>
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var saved = null;
+  try { saved = localStorage.getItem("fatoura-theme"); } catch (e) {}
+  var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  function apply() { root.setAttribute("data-theme", dark ? "dark" : "light"); }
+  apply();
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    dark = !dark;
+    apply();
+    try { localStorage.setItem("fatoura-theme", dark ? "dark" : "light"); } catch (e) {}
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll("#toc a"));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute("href")); });
+  function onScroll() {
+    var y = window.scrollY + 120, cur = 0;
+    for (var i = 0; i < sections.length; i++) { if (sections[i] && sections[i].offsetTop <= y) cur = i; }
+    links.forEach(function (a, i) { a.classList.toggle("active", i === cur); });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>

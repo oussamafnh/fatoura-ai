@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FatouraAI simple style prototypes</title>
+<style>
+body{--r:6px;--bg:#000;--side:#000;--panel:#0a0a0a;--line:#262626;--fg:#ededed;--mut:#8f8f8f;--hover:#1a1a1a;--btn:#ededed;--btnfg:#0a0a0a;--accent:#ededed;--ring:#0070f3}
+body[data-v="github"]{--bg:#0d1117;--side:#010409;--panel:#0d1117;--line:#30363d;--fg:#e6edf3;--mut:#8b949e;--hover:#161b22;--btn:#238636;--btnfg:#fff;--accent:#2f81f7;--ring:#2f81f7}
+body[data-v="render"]{--bg:#0b0b0d;--side:#111114;--panel:#141418;--line:#2a2a31;--fg:#f2f2f5;--mut:#9a9aa6;--hover:#1c1c22;--btn:#8a5cf6;--btnfg:#fff;--accent:#8a5cf6;--ring:#8a5cf6}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scrollbar-width:thin;scrollbar-color:#3f3f46 transparent}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Geist,Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit;background:none;border:0;outline:0}
+button{cursor:pointer}
+button:focus-visible,.field:focus-within{outline:2px solid var(--ring);outline-offset:1px}
+.pick{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.seg button{padding:6px 12px;color:var(--mut)}.seg button[aria-pressed="true"]{background:var(--hover);color:var(--fg);font-weight:600}
+.app{display:grid;grid-template-columns:208px 1fr;min-height:640px}
+aside{background:var(--side);border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.brand{font-weight:600;padding:4px 10px 14px}
+aside button{text-align:left;padding:7px 10px;border-radius:var(--r);color:var(--mut)}
+aside button:hover{background:var(--hover);color:var(--fg)}
+aside button[aria-current]{background:var(--hover);color:var(--fg);font-weight:600}
+body[data-v="github"] aside button[aria-current]{box-shadow:inset 2px 0 #f78166}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;height:52px;padding:0 20px;border-bottom:1px solid var(--line)}
+.crumb{color:var(--mut)}.crumb b{color:var(--fg);font-weight:600}
+.badge{display:inline-block;margin-left:8px;padding:0 8px;font-size:12px;border:1px solid var(--line);border-radius:99px;color:var(--mut)}
+.search{display:flex;justify-content:space-between;align-items:center;gap:36px;padding:5px 8px 5px 12px;border:1px solid var(--line);border-radius:var(--r);color:var(--mut)}
+kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+main{padding:20px;display:grid;gap:16px}
+h1{font-size:20px;letter-spacing:-.01em}h2{font-size:13px;font-weight:600;margin-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.btn{height:32px;padding:0 14px;border-radius:var(--r);border:1px solid var(--line);font-weight:500;background:var(--panel)}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--btn);border-color:var(--btn);color:var(--btnfg)}.btn.primary:hover{opacity:.9}
+.btn.danger{color:#f85149}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.kpis small{color:var(--mut)}.kpis b{display:block;font-size:26px;font-weight:600;letter-spacing:-.02em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:120px;border-bottom:1px solid var(--line)}
+.bars i{flex:1;background:var(--accent);border-radius:2px 2px 0 0;opacity:.85}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--mut);font-weight:500}td:last-child,th:last-child{text-align:right}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--hover)}
+label{display:block;font-size:12px;color:var(--mut);margin:0 0 4px}
+.field{display:flex;align-items:center;justify-content:space-between;height:34px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);margin-bottom:12px}
+.field input,.field>button{width:100%;height:100%;padding:0 10px;text-align:left;display:flex;align-items:center;justify-content:space-between}
+.dd{position:relative}
+.menu{display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:10;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 24px #0009}
+.dd.open .menu{display:block}
+.opt{display:flex;justify-content:space-between;width:100%;text-align:left;padding:6px 8px;border-radius:calc(var(--r) - 2px)}
+.opt:hover{background:var(--hover)}.opt[aria-selected="true"]::after{content:"✓";color:var(--accent)}
+.cal{max-width:252px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;margin-top:8px}
+.days span{font-size:11px;color:var(--mut)}
+.days button{height:30px;border-radius:var(--r)}.days button:hover{background:var(--hover)}
+.days button.on{background:var(--accent);color:var(--bg);font-weight:600}
+.paper{position:relative;width:230px;height:310px;border-radius:var(--r);overflow:hidden;background:#f7f6f2;color:#16171a;font:12px ui-monospace,monospace;padding:18px 16px;border:1px solid var(--line)}
+.paper p{margin-bottom:14px;white-space:nowrap}
+.mark{position:relative;display:inline-block;padding:0 3px;margin-left:-4px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:3px}
+.gen{width:300px;margin:0 auto}
+.shimmer{display:block;margin-bottom:10px;font-weight:500;color:transparent;background:linear-gradient(90deg,var(--mut) 35%,var(--fg) 50%,var(--mut) 65%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;animation:shine 1.8s linear infinite}
+.shimmer.off{animation:none;color:var(--fg);background:none}
+@keyframes shine{from{background-position:120% 0}to{background-position:-30% 0}}
+.stage{position:relative;height:400px;border-radius:calc(var(--r) + 4px);overflow:hidden;background:var(--hover);border:1px solid var(--line)}
+.stage .paper{width:100%;height:100%;border:0;border-radius:0;padding:28px 24px;font-size:14px}
+.stage .paper p{margin-bottom:22px}
+.veil{position:absolute;inset:0;background:var(--hover)}
+.veil canvas{display:block;width:100%;height:100%}
+@media (max-width:800px){.app{grid-template-columns:1fr}aside{display:none}.kpis,.two{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body data-v="vercel">
+<div class="pick">
+  <div class="seg" role="group" aria-label="Style">
+    <button data-set="vercel" aria-pressed="true">A · Like Vercel</button>
+    <button data-set="github" aria-pressed="false">B · Like GitHub</button>
+    <button data-set="render" aria-pressed="false">C · Like Render</button>
+  </div>
+  <div class="row"><span>Corner radius <b id="rv">6px</b></span><input id="radius" type="range" min="0" max="10" value="6" aria-label="Corner radius"></div>
+</div>
+<div class="app">
+  <aside>
+    <div class="brand">FatouraAI</div>
+    <button aria-current="page">Overview</button><button>Scan</button><button>Receipts</button>
+  </aside>
+  <div>
+    <div class="top">
+      <div class="crumb">FatouraAI / <b>Overview</b><span class="badge">6 saved</span></div>
+      <button class="search">Search…<kbd>Ctrl K</kbd></button>
+    </div>
+    <main>
+      <div class="row" style="justify-content:space-between">
+        <h1>Overview</h1>
+        <div class="row"><button class="btn">Export CSV</button><button class="btn danger">Delete</button><button class="btn primary">Scan a receipt</button></div>
+      </div>
+      <div class="kpis">
+        <div class="card"><small>Total spent</small><b>32,239.01</b><small>MAD</small></div>
+        <div class="card"><small>Receipts</small><b>5</b><small>this view</small></div>
+        <div class="card"><small>Average</small><b>6,447.80</b><small>MAD</small></div>
+      </div>
+      <div class="two">
+        <div class="card"><h2>Spending per month</h2><div class="bars"><i style="height:35%"></i><i style="height:60%"></i><i style="height:28%"></i><i style="height:90%"></i><i style="height:52%"></i><i style="height:70%"></i></div></div>
+        <div class="card"><h2>Recent receipts</h2><table><thead><tr><th>Vendor</th><th>Date</th><th>Total</th></tr></thead><tbody>
+          <tr><td>Supermarché Atlas</td><td>15/03/2024</td><td>123,50</td></tr>
+          <tr><td>Pharmacie Exemple</td><td>12/03/2024</td><td>86,00</td></tr>
+          <tr><td>Station Démo</td><td>09/03/2024</td><td>400,00</td></tr></tbody></table></div>
+      </div>
+      <div class="two">
+        <div class="card">
+          <h2>Form</h2>
+          <label>Currency</label>
+          <div class="dd field" id="dd"><button aria-haspopup="listbox" aria-expanded="false"><span id="cur">MAD</span><span>⌄</span></button>
+            <div class="menu" role="listbox"><button class="opt" role="option" aria-selected="true">MAD</button><button class="opt" role="option" aria-selected="false">EUR</button><button class="opt" role="option" aria-selected="false">USD</button></div></div>
+          <label>Vendor</label><div class="field"><input value="Supermarché Atlas" aria-label="Vendor"></div>
+          <label>Total</label><div class="field"><input value="123,50" aria-label="Total"></div>
+          <div class="row"><button class="btn primary">Save receipt</button><button class="btn">Discard</button></div>
+        </div>
+        <div class="card">
+          <h2>Date picker</h2>
+          <div class="cal">
+            <div class="row" style="justify-content:space-between"><button class="btn" id="prev" aria-label="Previous month">‹</button><b id="month"></b><button class="btn" id="next" aria-label="Next month">›</button></div>
+            <div class="days" id="days"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Scan loading</h2>
+        <div class="gen">
+          <span class="shimmer" id="status" aria-live="polite">Reading receipt</span>
+          <div class="stage"><div class="paper" id="genpaper"></div><div class="veil" id="veil"><canvas id="dots"></canvas></div></div>
+          <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="replay">Replay</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Result on the receipt</h2>
+        <div class="paper">
+          <p><span class="mark" style="--c:#7c3aed">SUPERMARCHE ATLAS</span></p><p>12 Rue Fictive</p>
+          <p><span class="mark" style="--c:#0969da">15/03/2024</span></p>
+          <p>Pain ........ 5,00</p><p>Lait ........ 8,50</p><p>Fromage ... 110,00</p>
+          <p><span class="mark" style="--c:#1a7f37">TOTAL 123,50</span></p>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+all("[data-set]").forEach(b=>b.onclick=()=>{document.body.dataset.v=b.dataset.set;all("[data-set]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+$("#radius").oninput=e=>{all("body").forEach(x=>x.style.setProperty("--r",e.target.value+"px"));$("#rv").textContent=e.target.value+"px"};
+const rows=["SUPERMARCHE ATLAS","12 Rue Fictive","15/03/2024","Pain ........ 5,00","Lait ........ 8,50","Fromage ... 110,00","TOTAL 123,50"];
+$("#genpaper").innerHTML=rows.map(r=>`<p>${r}</p>`).join("");
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches,WAIT=5,REVEAL=2.6;
+let start=performance.now();
+$("#replay").onclick=()=>{start=performance.now()};
+const frame=now=>{
+  const t=(now-start)/1000,p=still?1:Math.min(Math.max((t-WAIT)/REVEAL,0),1),c=$("#dots"),veil=$("#veil"),paper=$("#genpaper"),status=$("#status");
+  const w=veil.clientWidth,h=veil.clientHeight,d=devicePixelRatio||1,x=c.getContext("2d");
+  if(c.width!==w*d){c.width=w*d;c.height=h*d}
+  x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
+  const dot=getComputedStyle(document.body).getPropertyValue("--fg").trim();
+  const blobs=[[.5+.34*Math.sin(t*.9),.45+.32*Math.cos(t*.7)],[.5+.36*Math.cos(t*.6+2),.55+.34*Math.sin(t*1.1+1)]];
+  for(let i=9;i<w;i+=14)for(let j=9;j<h;j+=14){
+    let k=0;for(const[bx,by]of blobs)k+=Math.exp(-((i-bx*w)**2+(j-by*h)**2)/5200);
+    k=Math.min(k,1);x.globalAlpha=.14+.66*k;x.fillStyle=dot;x.beginPath();x.arc(i,j,.9+2.1*k,0,7);x.fill()}
+  const edge=p*130;
+  veil.style.maskImage=veil.style.webkitMaskImage=p?`linear-gradient(to bottom,transparent ${edge-30}%,#000 ${edge}%)`:"none";
+  veil.style.opacity=p>=1?0:1;
+  paper.style.filter=p>=1?"none":`blur(${(1-p)*12}px)`;
+  const done=p>=1;status.classList.toggle("off",done);
+  const label=done?"Receipt read":"Reading receipt";if(status.textContent!==label)status.textContent=label;
+  requestAnimationFrame(frame)};
+requestAnimationFrame(frame);
+const dd=$("#dd"),trigger=dd.querySelector("button");
+const toggle=o=>{dd.classList.toggle("open",o);trigger.setAttribute("aria-expanded",o)};
+trigger.onclick=()=>toggle(!dd.classList.contains("open"));
+dd.querySelectorAll(".opt").forEach(o=>o.onclick=()=>{dd.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-selected",x===o));$("#cur").textContent=o.textContent;toggle(false)});
+addEventListener("click",e=>{if(!dd.contains(e.target))toggle(false)});
+addEventListener("keydown",e=>{if(e.key==="Escape")toggle(false)});
+let view=new Date(2024,2,1),picked="2024-3-15";
+const draw=()=>{const y=view.getFullYear(),m=view.getMonth();$("#month").textContent=view.toLocaleString("en",{month:"long",year:"numeric"});const g=$("#days");g.innerHTML=["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<span>${d}</span>`).join("")+"<i></i>".repeat((view.getDay()+6)%7);for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=`${y}-${m+1}-${d}`,b=document.createElement("button");b.textContent=d;if(k===picked)b.className="on";b.onclick=()=>{picked=k;draw()};g.append(b)}};
+$("#prev").onclick=()=>{view.setMonth(view.getMonth()-1);draw()};
+$("#next").onclick=()=>{view.setMonth(view.getMonth()+1);draw()};
+draw();
+</script>
+</body>
+</html>
