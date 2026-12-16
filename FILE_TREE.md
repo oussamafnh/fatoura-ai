@@ -64,6 +64,7 @@ fatoura-ai/
   docs/
     fatouraai_story.html    Project story page: steps, ideas, schemas, maths (self-contained)
     API.md                  Contract between api/ and web/
+    V2_CHECKLIST.md         Things to do for the next version
     prototypes/style-system.html  Style prototypes to approve before changing the app
   results/
     run_baseline.py         Scores the rule baseline and writes baseline.md
