@@ -13,16 +13,32 @@ os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
 
 _engine = None
 
+SETTINGS = {
+    "text_detection_model_name": "PP-OCRv6_small_det",
+    "text_recognition_model_name": "PP-OCRv6_small_rec",
+    "text_det_limit_side_len": 1280,
+    "text_det_limit_type": "max",
+    "text_recognition_batch_size": 1,
+    "cpu_threads": 9,
+}
+
 
 def _get_engine():
-    """Load the OCR model once (it is slow to load)."""
+    """Load the OCR model once (it is slow to load).
+
+    Fast defaults (see SETTINGS): small models, the longest image side is shrunk to 1280 px
+    for the detector (boxes are still returned in original pixels), one text line at a time
+    for recognition, and at most 9 CPU threads. To get the old slow settings, set
+    SETTINGS = {} before the first call.
+    """
     global _engine
     if _engine is None:
         from paddleocr import PaddleOCR
         _engine = PaddleOCR(use_doc_orientation_classify=False,
                             use_doc_unwarping=False,
                             use_textline_orientation=False,
-                            enable_mkldnn=False)
+                            enable_mkldnn=False,
+                            **SETTINGS)
     return _engine
 
 

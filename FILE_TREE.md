@@ -68,7 +68,9 @@ fatoura-ai/
     prototypes/style-system.html  Style prototypes to approve before changing the app
   results/
     run_baseline.py         Scores the rule baseline and writes baseline.md
+    run_baseline_fast.py    Same scoring with the fast OCR text (writes baseline_fast.md)
     baseline.md             Baseline F1 per field (numbers only)
+    baseline_fast.md        Scores with the fast OCR, including SROIE val and test
     ocr_demo.png            OCR boxes drawn on the fake sample receipt
     data_choice.md          SROIE vs CORD comparison and choice
     data_report.md          SROIE counts, label problems, split recipe
