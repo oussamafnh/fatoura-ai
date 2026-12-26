@@ -8,7 +8,8 @@ import { DateInput } from "@/components/ui/date-picker";
 import { Listbox } from "@/components/ui/listbox";
 import { CURRENCIES } from "@/lib/api";
 import { cx } from "@/lib/cx";
-import { useScan, type Draft } from "./scan-provider";
+import { DetailsSection } from "./details-section";
+import { detailErrorKey, useScan, type Draft } from "./scan-provider";
 
 const FIELDS = [
   { key: "vendor", label: "Vendor", inputMode: "text", placeholder: "Shop or company name" },
@@ -19,7 +20,7 @@ const FIELDS = [
 type Key = keyof Draft;
 
 const keyOf = (message: string): Key | undefined =>
-  (["currency", "vendor", "date", "total"] as const).find((key) => message.toLowerCase().includes(key));
+  detailErrorKey(message) ? undefined : (["currency", "vendor", "date", "total"] as const).find((key) => message.toLowerCase().includes(key));
 
 function ErrorText({ id, errors }: { id: string; errors: string[] }) {
   if (!errors.length) return null;
@@ -34,8 +35,9 @@ export function ReviewForm() {
   const { scan, draft, errors, phase, edit, save, reset } = useScan();
   const saving = phase === "saving";
   const duplicates = scan?.duplicateOf ?? [];
-  const general = errors.filter((message) => !keyOf(message));
+  const general = errors.filter((message) => !keyOf(message) && !detailErrorKey(message));
   const errorsFor = (key: Key) => errors.filter((message) => keyOf(message) === key);
+  const foundCurrency = scan?.fields?.currency ?? null;
 
   return (
     <Card>
@@ -119,11 +121,35 @@ export function ReviewForm() {
             options={CURRENCIES}
             onChange={(value) => edit("currency", value)}
             invalid={errorsFor("currency").length > 0}
-            describedBy={errorsFor("currency").length > 0 ? "currency-error" : undefined}
+            describedBy={errorsFor("currency").length > 0 ? "currency-hint currency-error" : "currency-hint"}
             className="w-full"
           />
+          <p id="currency-hint" className="mt-1.5 flex items-center gap-2 text-xs text-muted">
+            {draft.currency !== (foundCurrency ?? "MAD") ? (
+              <>
+                <span className="truncate">
+                  Edited. {foundCurrency ? `Machine found “${foundCurrency}”` : "Assumed MAD"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => edit("currency", foundCurrency ?? "MAD")}
+                  className="shrink-0 rounded-md text-fg underline underline-offset-4"
+                >
+                  Restore
+                </button>
+              </>
+            ) : foundCurrency ? (
+              <>
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-ring" />
+                <span>Machine found</span>
+              </>
+            ) : (
+              <span>Not found, assumed MAD</span>
+            )}
+          </p>
           <ErrorText id="currency-error" errors={errorsFor("currency")} />
         </div>
+        <DetailsSection />
         {general.length > 0 && (
           <ul role="alert" className="space-y-1 text-sm text-danger">
             {general.map((message) => (

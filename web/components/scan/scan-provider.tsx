@@ -1,9 +1,70 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, OfflineError, type Receipt, type Scan } from "@/lib/api";
+import { api, ApiError, OfflineError, type DetailsInput, type Receipt, type Scan, type ScanDetails } from "@/lib/api";
 
 export type Draft = { vendor: string; date: string; total: string; currency: string };
+
+export const DETAIL_KEYS = ["ht", "tva", "tvaRate", "ttc", "ice", "invoiceNo", "phone"] as const;
+
+export type DetailKey = (typeof DETAIL_KEYS)[number];
+
+export type ItemKey = "description" | "qty" | "unitPrice" | "amount";
+
+export type DraftItem = Record<ItemKey, string> & { id: number };
+
+export type DraftDetails = Record<DetailKey, string> & { items: DraftItem[] };
+
+const DETAIL_LABELS: [string, DetailKey | "items"][] = [
+  ["TVA rate", "tvaRate"],
+  ["TVA", "tva"],
+  ["HT", "ht"],
+  ["TTC", "ttc"],
+  ["ICE", "ice"],
+  ["Invoice no", "invoiceNo"],
+  ["Phone", "phone"],
+  ["Items?", "items"],
+];
+
+export function detailErrorKey(message: string): DetailKey | "items" | undefined {
+  return DETAIL_LABELS.find(([label]) => new RegExp(`^${label}\\b`).test(message))?.[1];
+}
+
+const clearErrors = (errors: string[], key: string) => errors.filter((message) => detailErrorKey(message) !== key);
+
+let nextItemId = 1;
+
+export const blankItem = (): DraftItem => ({ id: nextItemId++, description: "", qty: "", unitPrice: "", amount: "" });
+
+export const hasItemValue = (item: Record<ItemKey, string>) =>
+  [item.description, item.qty, item.unitPrice, item.amount].some((value) => value.trim() !== "");
+
+export function machineDetails(details: ScanDetails | null | undefined): DraftDetails {
+  return {
+    ht: details?.ht ?? "",
+    tva: details?.tva ?? "",
+    tvaRate: details?.tvaRate ?? "",
+    ttc: details?.ttc ?? "",
+    ice: details?.ice ?? "",
+    invoiceNo: details?.invoiceNo ?? "",
+    phone: details?.phone ?? "",
+    items: (details?.items ?? []).map((item) => ({
+      ...blankItem(),
+      description: item.description ?? "",
+      qty: item.qty ?? "",
+      unitPrice: item.unitPrice ?? "",
+      amount: item.amount ?? "",
+    })),
+  };
+}
+
+function detailsToSend(details: DraftDetails): DetailsInput | undefined {
+  const items = details.items.filter(hasItemValue).map(({ description, qty, unitPrice, amount }) => ({ description, qty, unitPrice, amount }));
+  const filled = DETAIL_KEYS.some((key) => details[key].trim() !== "") || items.length > 0;
+  if (!filled) return undefined;
+  const { ht, tva, tvaRate, ttc, ice, invoiceNo, phone } = details;
+  return { ht, tva, tvaRate, ttc, ice, invoiceNo, phone, items };
+}
 
 export type Phase = "idle" | "uploading" | "working" | "review" | "saving" | "saved" | "failed";
 
@@ -13,6 +74,7 @@ type State = {
   preview: string | null;
   scan: Scan | null;
   draft: Draft;
+  details: DraftDetails;
   errors: string[];
   connectionLost: boolean;
   receipt: Receipt | null;
@@ -21,6 +83,11 @@ type State = {
 type ScanValue = State & {
   upload: (file: File) => void;
   edit: (key: keyof Draft, value: string) => void;
+  editDetail: (key: DetailKey, value: string) => void;
+  editItem: (id: number, key: ItemKey, value: string) => void;
+  addItem: () => void;
+  removeItem: (id: number) => void;
+  restoreItems: () => void;
   save: () => void;
   reset: () => void;
 };
@@ -33,6 +100,7 @@ const initial: State = {
   preview: null,
   scan: null,
   draft: { vendor: "", date: "", total: "", currency: "MAD" },
+  details: machineDetails(null),
   errors: [],
   connectionLost: false,
   receipt: null,
@@ -50,8 +118,9 @@ function withScan(state: State, scan: Scan): State {
       vendor: scan.fields?.vendor ?? "",
       date: scan.fields?.date ?? "",
       total: scan.fields?.total ?? "",
-      currency: "MAD",
+      currency: scan.fields?.currency ?? "MAD",
     },
+    details: machineDetails(scan.fields?.details),
   };
 }
 
@@ -146,21 +215,66 @@ export function ScanProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const { draft, phase } = state;
+  const editDetail = useCallback((key: DetailKey, value: string) => {
+    setState((previous) => ({
+      ...previous,
+      details: { ...previous.details, [key]: value },
+      errors: clearErrors(previous.errors, key),
+    }));
+  }, []);
+
+  const editItem = useCallback((id: number, key: ItemKey, value: string) => {
+    setState((previous) => ({
+      ...previous,
+      details: {
+        ...previous.details,
+        items: previous.details.items.map((item) => (item.id === id ? { ...item, [key]: value } : item)),
+      },
+      errors: clearErrors(previous.errors, "items"),
+    }));
+  }, []);
+
+  const addItem = useCallback(() => {
+    setState((previous) => ({
+      ...previous,
+      details: { ...previous.details, items: [...previous.details.items, blankItem()] },
+    }));
+  }, []);
+
+  const removeItem = useCallback((id: number) => {
+    setState((previous) => ({
+      ...previous,
+      details: { ...previous.details, items: previous.details.items.filter((item) => item.id !== id) },
+      errors: clearErrors(previous.errors, "items"),
+    }));
+  }, []);
+
+  const restoreItems = useCallback(() => {
+    setState((previous) => ({
+      ...previous,
+      details: { ...previous.details, items: machineDetails(previous.scan?.fields?.details).items },
+      errors: clearErrors(previous.errors, "items"),
+    }));
+  }, []);
+
+  const { draft, details, phase } = state;
 
   const save = useCallback(async () => {
     if (!scanId || phase !== "review") return;
     const id = run.current;
     setState((previous) => ({ ...previous, phase: "saving", errors: [] }));
     try {
-      const receipt = await api.createReceipt({ scanId, ...draft });
+      const receipt = await api.createReceipt({ scanId, ...draft, details: detailsToSend(details) });
       if (id === run.current) setState((previous) => ({ ...previous, phase: "saved", receipt }));
     } catch (error) {
       if (id === run.current) setState((previous) => ({ ...previous, phase: "review", errors: messages(error) }));
     }
-  }, [scanId, phase, draft]);
+  }, [scanId, phase, draft, details]);
 
-  const value = useMemo(() => ({ ...state, upload, edit, save, reset }), [state, upload, edit, save, reset]);
+  const value = useMemo(
+    () => ({ ...state, upload, edit, editDetail, editItem, addItem, removeItem, restoreItems, save, reset }),
+    [state, upload, edit, editDetail, editItem, addItem, removeItem, restoreItems, save, reset],
+  );
 
   return <ScanContext value={value}>{children}</ScanContext>;
 }

@@ -19,9 +19,22 @@ from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
 
 from src import ocr
-from src.extract import extract_fields
+from src.evaluate import normalize_total
+from src.extract import extract_currency, extract_fields
+from src.extract_details import check_details, extract_details
 
 log = logging.getLogger("fatoura.api")
+
+
+def read_details(lines, total):
+    """The detail fields plus the machine's warnings, or None if the readers fail."""
+    try:
+        details = extract_details(lines)
+        details["warnings"] = [str(warning) for warning in check_details(details, normalize_total(total))]
+        return details
+    except Exception:  # the details are a bonus: the scan must still succeed
+        log.exception("Reading the receipt details failed")
+        return None
 
 
 def _exit_with_parent():
@@ -100,7 +113,9 @@ class JobQueue:
 
     def _finish(self, job, lines):
         job.ocr_lines = lines
-        job.fields = extract_fields(lines)
+        fields = extract_fields(lines)
+        job.fields = {**fields, "currency": extract_currency(lines),
+                      "details": read_details(lines, fields.get("total"))}
         job.status = "done"  # set last: readers then see complete results
 
     def _work(self):

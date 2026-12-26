@@ -43,7 +43,7 @@ export function ReceiptsView() {
   const all = (receipts.data ?? []).filter((r) => !removed.includes(r.id));
   const needle = query.trim().toLowerCase();
   const rows = all
-    .filter((r) => `${r.vendor} ${r.date} ${r.total.toFixed(2)} ${r.currency} ${r.fileName} #${r.id}`.toLowerCase().includes(needle))
+    .filter((r) => `${r.vendor} ${r.date} ${r.total.toFixed(2)} ${r.currency} ${r.fileName} ${r.details?.invoiceNo ?? ""} ${r.details?.ice ?? ""} #${r.id}`.toLowerCase().includes(needle))
     .sort((a, b) => compare(a, b, sort.key) * (sort.ascending ? 1 : -1));
   const totals = rows.reduce<Record<string, number>>((sums, r) => ({ ...sums, [r.currency]: (sums[r.currency] ?? 0) + r.total }), {});
 
@@ -100,7 +100,7 @@ export function ReceiptsView() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               aria-label="Search receipts"
-              placeholder="Search vendor, date, amount, file…"
+              placeholder="Search vendor, date, amount, file, invoice no…"
               className="field !pl-9"
             />
           </div>

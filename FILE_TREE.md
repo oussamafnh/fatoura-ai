@@ -27,6 +27,8 @@ fatoura-ai/
     labels/moroccan_map.csv m001..m031 to original file name, plus dev/test split
     labels/moroccan_labels.csv  YOU fill vendor, date, total (21 dev, 10 test)
     labels/LABELING_GUIDE.md    How to fill the labels
+    labels/moroccan_details.csv  YOU fill ht, tva_rate, tva, ice, invoice_no, phone (ttc prefilled)
+    labels/DETAILS_GUIDE.md     How to fill the details labels
   notebooks/
     01_sroie_exploration.ipynb  Counts, examples, label quality, split checks
   api/                      FastAPI backend (phase 2)
@@ -46,6 +48,7 @@ fatoura-ai/
     preprocess.py           Turns PDF pages into images (no image cleaning yet)
     ocr.py                  PaddleOCR: run_ocr(image_path)
     extract.py              Vendor, date, total extraction
+    extract_details.py      HT, TVA, TTC, ICE, invoice no., phone, line items + consistency checks
     layout_data.py          Marks each OCR word as vendor, date, total or other (training data)
     layout_model.py         Trains and runs LayoutLMv3 to find vendor, date and total
     validate.py             Checks on extracted fields
@@ -58,6 +61,7 @@ fatoura-ai/
     make_sample.py          Draws a fake receipt image (no real data)
     test_ocr.py             Checks OCR finds the total and date on the fake receipt
     test_extract.py         Rule extractor tests on made-up receipts
+    test_extract_details.py  Detail reader tests on made-up receipts
     test_evaluate.py        Scorer tests
     test_storage.py         Database tests
     test_validate.py        Field check tests
@@ -72,6 +76,8 @@ fatoura-ai/
   results/
     run_baseline.py         Scores the rule baseline and writes baseline.md
     run_baseline_fast.py    Same scoring with the fast OCR text (writes baseline_fast.md)
+    details_dev.py          Counts of details found on the 21 dev receipts (numbers only)
+    score_details.py        Scores the detail readers against moroccan_details.csv (test needs --final)
     baseline.md             Baseline F1 per field (numbers only)
     baseline_fast.md        Scores with the fast OCR, including SROIE val and test
     run_layoutlm.py         Trains LayoutLMv3 and scores it against the rules (writes layoutlm.md)

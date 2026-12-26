@@ -603,6 +603,48 @@ def extract_vendor(lines):
     return _drop_stray_letters(text.strip())
 
 
+# ================================================================== CURRENCY
+
+# Each currency is a list of whole-token spellings. Letters need a non-letter on both
+# sides ("MAD" is not inside "MADAME", "DH" is not inside "ADHESIF"); digits next to
+# them are fine ("100DH"). Symbols ($, euro sign) need no boundary.
+_NOT_LETTER_BEFORE = r"(?<![A-Z\u0600-\u06FF])"
+_NOT_LETTER_AFTER = r"(?![A-Z\u0600-\u06FF])"
+_MAD_WORDS = r"MAD|DHS?|DHM|\u062f\.\s?\u0645|\u062f\u0631\u0647\u0645|\u062f\u0631\u0627\u0647\u0645"
+_CURRENCY_RES = {
+    "MAD": re.compile(_NOT_LETTER_BEFORE + "(?:" + _MAD_WORDS + ")" + _NOT_LETTER_AFTER),
+    "USD": re.compile(r"US\$|\$|" + _NOT_LETTER_BEFORE + "(?:USD|DOLLARS?)" + _NOT_LETTER_AFTER),
+    "EUR": re.compile("\u20ac|" + _NOT_LETTER_BEFORE + "(?:EUR|EUROS?)" + _NOT_LETTER_AFTER),
+}
+_TOTAL_ROW_WORDS = {"TOTAL", "NET", "TTC", "MONTANT"}
+
+
+def extract_currency(ocr_lines):
+    """Guess the currency of a receipt: "MAD", "EUR", "USD" or None.
+
+    Every match of a currency spelling scores points for that currency:
+      +3  the match is on a row that holds the total (the word TOTAL, NET, TTC or
+          MONTANT, or the amount that extract_fields picks as the total)
+      +1  the match is on any other row
+    The currency with the strictly highest score wins. No match, or a tie, gives None.
+    Pure function, never raises on odd input.
+    """
+    try:
+        rows = group_lines(ocr_lines)
+        total = extract_fields(ocr_lines).get("total")
+        scores = {name: 0 for name in _CURRENCY_RES}
+        for row in rows:
+            text = _strip_accents(row["text"]).upper()
+            on_total = bool(set(_words(text)) & _TOTAL_ROW_WORDS) or bool(total and total in row["text"])
+            for name, pattern in _CURRENCY_RES.items():
+                scores[name] += len(pattern.findall(text)) * (3 if on_total else 1)
+    except Exception:
+        return None
+    best = max(scores.values())
+    winners = [name for name, score in scores.items() if score == best]
+    return winners[0] if best > 0 and len(winners) == 1 else None
+
+
 # ===================================================================== MAIN
 
 def extract_fields(ocr_lines):

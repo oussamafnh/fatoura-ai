@@ -4,9 +4,49 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:800
 
 export const CURRENCIES = ["MAD", "EUR", "USD"] as const;
 
+export type Currency = (typeof CURRENCIES)[number];
+
 export type ScanStatus = "queued" | "processing" | "done" | "error";
 
 export type OcrLine = { text: string; confidence: number; box: number[][] };
+
+export type ScanItem = { description: string | null; qty: string | null; unitPrice: string | null; amount: string | null };
+
+export type ScanDetails = {
+  ht: string | null;
+  tva: string | null;
+  tvaRate: string | null;
+  ttc: string | null;
+  ice: string | null;
+  invoiceNo: string | null;
+  phone: string | null;
+  items: ScanItem[];
+  warnings: string[];
+};
+
+export type ReceiptItem = { description: string | null; qty: number | null; unitPrice: number | null; amount: number | null };
+
+export type ReceiptDetails = {
+  ht: number | null;
+  tva: number | null;
+  tvaRate: number | null;
+  ttc: number | null;
+  ice: string | null;
+  invoiceNo: string | null;
+  phone: string | null;
+  items: ReceiptItem[];
+};
+
+export type DetailsInput = {
+  ht: string;
+  tva: string;
+  tvaRate: string;
+  ttc: string;
+  ice: string;
+  invoiceNo: string;
+  phone: string;
+  items: { description: string; qty: string; unitPrice: string; amount: string }[];
+};
 
 export type Scan = {
   id: string;
@@ -15,7 +55,13 @@ export type Scan = {
   fileName: string;
   imageUrl: string;
   pageCount: number;
-  fields: { vendor: string | null; date: string | null; total: string | null } | null;
+  fields: {
+    vendor: string | null;
+    date: string | null;
+    total: string | null;
+    currency: Currency | null;
+    details?: ScanDetails | null;
+  } | null;
   ocrLines: OcrLine[];
   duplicateOf: number[];
 };
@@ -29,6 +75,7 @@ export type Receipt = {
   total: number;
   currency: string;
   imageUrl: string | null;
+  details?: ReceiptDetails;
 };
 
 export type Stats = {
@@ -49,6 +96,7 @@ export type ReceiptInput = {
   date: string;
   total: string;
   currency: string;
+  details?: DetailsInput;
 };
 
 export class ApiError extends Error {

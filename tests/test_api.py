@@ -72,6 +72,7 @@ def test_scan_and_cache(client, ocr_calls, tmp_path):
     assert scan["status"] == "done" and scan["error"] is None
     assert scan["fields"]["total"] == "123.50"
     assert scan["fields"]["date"] == "15/03/2024"
+    assert scan["fields"]["currency"] == "MAD"
     assert scan["pageCount"] == 1 and scan["duplicateOf"] == []
     assert len(scan["ocrLines"]) == 3
     assert client.get(scan["imageUrl"]).content == PNG
@@ -204,3 +205,151 @@ def test_database_error_hides_password(monkeypatch):
     with pytest.raises(RuntimeError) as error:
         db.open_database()
     assert "topsecret" not in str(error.value) and error.value.__suppress_context__
+
+
+DETAILS = {"ht": "100,00", "tva": "20", "tvaRate": "20 %", "ttc": "120", "ice": "001 234 567 000 089",
+           "invoiceNo": " F-2024/15 ", "phone": "+212 5 22 00 00 00",
+           "items": [{"description": "Lait", "qty": "2", "unitPrice": "5,50", "amount": "11"},
+                     {"description": "", "qty": "", "unitPrice": "", "amount": ""},
+                     {"description": "Pain", "qty": "", "unitPrice": "", "amount": "125 000.000"}]}
+EMPTY_DETAILS = {"ht": None, "tva": None, "tvaRate": None, "ttc": None, "ice": None,
+                 "invoiceNo": None, "phone": None, "items": []}
+
+
+def test_save_without_details_has_empty_details(client):
+    receipt = save(client, upload(client)["id"]).json()
+    assert receipt["details"] == EMPTY_DETAILS
+    assert client.get("/api/receipts").json()[0]["details"] == EMPTY_DETAILS
+
+
+def test_save_with_details_and_delete(client):
+    scan = upload(client)
+    response = save(client, scan["id"], details=DETAILS)
+    assert response.status_code == 201, response.text
+    expected = {"ht": 100.0, "tva": 20.0, "tvaRate": 20.0, "ttc": 120.0, "ice": "001234567000089",
+                "invoiceNo": "F-2024/15", "phone": "+212 5 22 00 00 00",
+                "items": [{"description": "Lait", "qty": 2.0, "unitPrice": 5.5, "amount": 11.0},
+                          {"description": "Pain", "qty": None, "unitPrice": None,
+                           "amount": 125000.0}]}
+    assert response.json()["details"] == expected
+    assert client.get("/api/receipts").json()[0]["details"] == expected
+    snake = {"ht": "5", "tva_rate": "10", "invoice_no": "A1",
+             "items": [{"description": "x", "unit_price": "1,5"}]}
+    second = save(client, scan["id"], details=snake).json()["details"]
+    assert second["tvaRate"] == 10 and second["invoiceNo"] == "A1"
+    assert second["items"][0]["unitPrice"] == 1.5
+
+
+def test_items_are_deleted_with_the_receipt(client):
+    from sqlalchemy import func, select
+    from api.db import ReceiptItem
+    receipt = save(client, upload(client)["id"], details=DETAILS).json()
+
+    def count():
+        with app.state.Session() as session:
+            return session.scalar(select(func.count()).select_from(ReceiptItem))
+
+    assert count() == 2
+    assert client.delete(f"/api/receipts/{receipt['id']}").status_code == 204
+    assert count() == 0
+
+
+def test_items_keep_their_order(client):
+    items = [{"description": f"item {n}", "amount": str(n)} for n in (3, 1, 2)]
+    receipt = save(client, upload(client)["id"], details={"items": items}).json()
+    assert [i["description"] for i in receipt["details"]["items"]] == ["item 3", "item 1", "item 2"]
+    listed = client.get("/api/receipts").json()[0]["details"]["items"]
+    assert [i["amount"] for i in listed] == [3, 1, 2]
+
+
+@pytest.mark.parametrize("details, word", [
+    ({"ice": "12345"}, "ICE"), ({"ice": "12345678901234a"}, "ICE"),
+    ({"ht": "abc"}, "HT"), ({"tva": "-5"}, "TVA"), ({"ttc": "1" * 20}, "TTC"),
+    ({"tvaRate": "150"}, "TVA rate"), ({"tvaRate": "x"}, "TVA rate"),
+    ({"phone": "call me"}, "Phone"), ({"invoiceNo": "x" * 60}, "Invoice no."),
+    ({"items": [{"amount": "1"}, {"qty": "two"}]}, "Item 2 qty"),
+    ({"items": [{"description": "a"}] * 201}, "Items"),
+    ({"ht": 5}, "ht"),
+])
+def test_save_rejects_bad_details(client, details, word):
+    response = save(client, upload(client)["id"], details=details)
+    assert response.status_code == 422
+    assert any(word in message for message in response.json()["errors"])
+    assert client.get("/api/receipts").json() == []
+
+
+def test_detail_errors_are_collected_with_other_errors(client):
+    response = save(client, upload(client)["id"], vendor="", details={"ice": "1", "ht": "z"})
+    assert len(response.json()["errors"]) == 3
+
+
+def test_scan_details_from_the_readers(client, monkeypatch):
+    from api import jobs
+    monkeypatch.setattr(jobs, "extract_details", lambda lines: {
+        "ht": "100,00", "tva": "20,00", "tva_rate": "20%", "ttc": "120,00", "ice": None,
+        "invoice_no": "F1", "phone": None,
+        "items": [{"description": "Lait", "qty": "2", "unit_price": "5,50", "amount": "11,00"}]})
+    monkeypatch.setattr(jobs, "check_details", lambda details, total=None: ["HT + TVA differs"])
+    details = upload(client)["fields"]["details"]
+    assert details["tvaRate"] == "20%" and details["invoiceNo"] == "F1"
+    assert details["items"] == [{"description": "Lait", "qty": "2", "unitPrice": "5,50",
+                                 "amount": "11,00"}]
+    assert details["warnings"] == ["HT + TVA differs"]
+
+
+def test_scan_survives_failing_readers(client, monkeypatch):
+    from api import jobs
+
+    def broken(lines):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(jobs, "extract_details", broken)
+    scan = upload(client)
+    assert scan["status"] == "done" and scan["fields"]["details"] is None
+    assert scan["fields"]["total"] == "123.50"
+    assert save(client, scan["id"]).status_code == 201
+
+
+def test_old_scan_without_details(client):
+    scan = upload(client)
+    app.state.jobs.get(scan["id"]).fields.pop("details")
+    old = client.get(f"/api/scans/{scan['id']}").json()
+    assert old["fields"]["details"] is None and old["fields"]["total"] == "123.50"
+    assert save(client, scan["id"]).status_code == 201
+
+
+OLD_SCHEMA = """
+CREATE TABLE receipts (
+    id INTEGER NOT NULL PRIMARY KEY, created_at DATETIME NOT NULL, file_name TEXT,
+    file_sha256 VARCHAR(64), image_path TEXT, vendor TEXT NOT NULL, receipt_date DATE NOT NULL,
+    total NUMERIC(14, 2) NOT NULL, currency VARCHAR(3) NOT NULL, raw_vendor TEXT,
+    raw_date TEXT, raw_total TEXT)
+"""
+
+
+def test_old_database_is_migrated_without_losing_data(tmp_path, monkeypatch, ocr_calls):
+    import sqlite3
+    from sqlalchemy import inspect
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute(OLD_SCHEMA)
+        connection.execute(
+            "INSERT INTO receipts (id, created_at, vendor, receipt_date, total, currency) "
+            "VALUES (7, '2024-03-15 10:00:00', 'Old Shop', '2024-03-15', 42.5, 'MAD')")
+    connection.close()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path.as_posix()}")
+    monkeypatch.setenv("FATOURA_UPLOADS", str(tmp_path / "uploads"))
+    monkeypatch.setenv("FATOURA_OCR_INPROCESS", "1")
+    for _ in range(2):  # a second start must change nothing and not fail
+        engine, _session = db.open_database()
+        columns = {c["name"] for c in inspect(engine).get_columns("receipts")}
+        assert {"ht", "tva", "tva_rate", "ttc", "ice", "invoice_no", "phone"} <= columns
+        assert "receipt_items" in inspect(engine).get_table_names()
+        engine.dispose()
+    with TestClient(app) as test_client:
+        [old] = test_client.get("/api/receipts").json()
+        assert old["id"] == 7 and old["vendor"] == "Old Shop" and old["total"] == 42.5
+        assert old["details"] == EMPTY_DETAILS
+        saved = save(test_client, upload(test_client)["id"], details=DETAILS)
+        assert saved.status_code == 201 and saved.json()["details"]["ice"] == "001234567000089"
+        assert test_client.delete("/api/receipts/7").status_code == 204

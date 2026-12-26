@@ -15,10 +15,10 @@ from fastapi import FastAPI, File, HTTPException, Query, Request, Response, Uplo
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 from sqlalchemy import select
 
-from api.db import ROOT, Receipt, open_database
+from api.db import ROOT, Receipt, ReceiptItem, open_database
 from api.jobs import Job, JobQueue
 from src.evaluate import normalize_date, normalize_total, normalize_vendor
 from src.preprocess import load_image_pages
@@ -28,6 +28,7 @@ MAX_BYTES = 20 * 1024 * 1024
 MAX_TOTAL = 1e12  # the database column cannot hold more
 CURRENCIES = ("MAD", "EUR", "USD")
 TOP_VENDORS = 5
+MAX_ITEMS = 200
 # The first bytes of a file tell its real type ("magic bytes"); names can lie.
 MAGIC = {b"\xff\xd8\xff": "jpg", b"\x89PNG\r\n\x1a\n": "png", b"%PDF-": "pdf"}
 
@@ -93,6 +94,19 @@ def image_file(sha256):
     return next((path for path in candidates if path.is_file()), None)
 
 
+def scan_details_json(details):
+    """The machine's details in camelCase. A scan without them (older, or the readers failed) gives None."""
+    if not isinstance(details, dict):
+        return None
+    items = [{"description": item.get("description"), "qty": item.get("qty"),
+              "unitPrice": item.get("unit_price"), "amount": item.get("amount")}
+             for item in details.get("items") or []]
+    return {"ht": details.get("ht"), "tva": details.get("tva"), "tvaRate": details.get("tva_rate"),
+            "ttc": details.get("ttc"), "ice": details.get("ice"),
+            "invoiceNo": details.get("invoice_no"), "phone": details.get("phone"),
+            "items": items, "warnings": list(details.get("warnings") or [])}
+
+
 def scan_json(job):
     status = job.status  # read first: results are complete once it says "done"
     with app.state.Session() as session:
@@ -100,7 +114,8 @@ def scan_json(job):
             select(Receipt.id).where(Receipt.file_sha256 == job.sha256).order_by(Receipt.id)).all()
     return {"id": job.id, "status": status, "error": job.error, "fileName": job.file_name,
             "imageUrl": f"/api/files/{job.sha256}", "pageCount": job.page_count,
-            "fields": job.fields if status == "done" else None,
+            "fields": ({**job.fields, "details": scan_details_json(job.fields.get("details"))}
+                       if status == "done" and job.fields else None),
             "ocrLines": job.ocr_lines if status == "done" else [],
             "duplicateOf": list(duplicates)}
 
@@ -111,7 +126,13 @@ def receipt_json(receipt):
             "fileName": receipt.file_name or "", "vendor": receipt.vendor,
             "date": receipt.receipt_date.isoformat(), "total": receipt.total,
             "currency": receipt.currency,
-            "imageUrl": f"/api/files/{sha}" if sha and image_file(sha) else None}
+            "imageUrl": f"/api/files/{sha}" if sha and image_file(sha) else None,
+            "details": {"ht": receipt.ht, "tva": receipt.tva, "tvaRate": receipt.tva_rate,
+                        "ttc": receipt.ttc, "ice": receipt.ice, "invoiceNo": receipt.invoice_no,
+                        "phone": receipt.phone,
+                        "items": [{"description": item.description, "qty": item.qty,
+                                   "unitPrice": item.unit_price, "amount": item.amount}
+                                  for item in receipt.items]}}
 
 
 # ------------------------------------------------------------------ routes
@@ -176,12 +197,103 @@ def read_file(sha256: str):
                         headers={"X-Content-Type-Options": "nosniff"})
 
 
+class NewItem(BaseModel):
+    description: str = ""
+    qty: str = ""
+    unit_price: str = Field("", validation_alias=AliasChoices("unitPrice", "unit_price"))
+    amount: str = ""
+
+
+class NewDetails(BaseModel):
+    """The optional extra fields, as typed. Empty string = not given."""
+    ht: str = ""
+    tva: str = ""
+    tva_rate: str = Field("", validation_alias=AliasChoices("tvaRate", "tva_rate"))
+    ttc: str = ""
+    ice: str = ""
+    invoice_no: str = Field("", validation_alias=AliasChoices("invoiceNo", "invoice_no"))
+    phone: str = ""
+    items: list[NewItem] = []
+
+
 class NewReceipt(BaseModel):
     scanId: str
     vendor: str = ""
     date: str = ""
     total: str = ""
     currency: str = "MAD"
+    details: NewDetails | None = None
+
+
+_CURRENCY_WORDS = re.compile(r"MAD|DHS|DH|EUR|USD|TTC|HT|TVA|€|\$", re.IGNORECASE)
+
+
+def clean_amount(label, value, errors, largest=MAX_TOTAL):
+    """A typed amount as a float (0 or more), or None if empty. Problems go to `errors`.
+
+    Same rules as the total: spaces, comma decimals and "1.234,50" are understood.
+    """
+    value = str(value or "").replace("\x00", "").strip()
+    if not value:
+        return None
+    bare = re.sub(r"\s+", "", _CURRENCY_WORDS.sub("", value))
+    number = normalize_total(bare) if re.fullmatch(r"\d[\d.,]*", bare) else None
+    if number is None:
+        errors.append(f"{label} '{value[:30]}' is not a valid amount. Type a number, for example 123,50.")
+    elif number >= largest:
+        errors.append(f"{label} is too large.")
+    else:
+        return number
+    return None
+
+
+def clean_text(label, value, errors, longest):
+    """A typed text with single spaces, or None if empty."""
+    value = " ".join(str(value or "").replace("\x00", "").split())
+    if len(value) > longest:
+        errors.append(f"{label} is longer than {longest} characters.")
+        return None
+    return value or None
+
+
+def clean_details(details, errors):
+    """Check and clean the typed details. Returns a dict of column values (items cleaned too)."""
+    clean = {"ht": clean_amount("HT", details.ht, errors),
+             "tva": clean_amount("TVA", details.tva, errors),
+             "ttc": clean_amount("TTC", details.ttc, errors),
+             "tva_rate": None, "ice": None}
+    rate = re.sub(r"\s+", "", details.tva_rate.replace("%", ""))
+    if rate:
+        number = normalize_total(rate) if re.fullmatch(r"\d[\d.,]*", rate) else None
+        if number is None or number > 100:
+            errors.append(f"TVA rate '{details.tva_rate.strip()[:30]}' must be a number from 0 to 100.")
+        else:
+            clean["tva_rate"] = number
+    ice = re.sub(r"\s+", "", details.ice)
+    if ice and not re.fullmatch(r"\d{15}", ice):
+        errors.append("ICE must be exactly 15 digits.")
+    else:
+        clean["ice"] = ice or None
+    clean["invoice_no"] = clean_text("Invoice no.", details.invoice_no, errors, 50)
+    phone = clean_text("Phone", details.phone, errors, 30)
+    if phone and not re.fullmatch(r"\+?[\d ().\-/]+", phone):
+        errors.append("Phone may only contain digits, spaces and + - ( ) . /")
+        phone = None
+    clean["phone"] = phone
+
+    items = []
+    if len(details.items) > MAX_ITEMS:
+        errors.append(f"Items: at most {MAX_ITEMS} lines.")
+    for number, item in enumerate(details.items[:MAX_ITEMS], start=1):
+        name = f"Item {number}"
+        row = {"description": clean_text(f"{name} description", item.description, errors, 300),
+               "qty": clean_amount(f"{name} qty", item.qty, errors, 1e11),
+               "unit_price": clean_amount(f"{name} unit price", item.unit_price, errors),
+               "amount": clean_amount(f"{name} amount", item.amount, errors)}
+        if any(value is not None for value in row.values()):  # empty rows are dropped
+            items.append(row)
+    clean["items"] = items
+    return clean
 
 
 @app.post("/api/receipts", status_code=201)
@@ -196,6 +308,7 @@ def create_receipt(body: NewReceipt):
         errors.append("Currency must be MAD, EUR or USD.")
     if clean and clean["total"] >= MAX_TOTAL:
         errors.append("Total is too large.")
+    details = clean_details(body.details, errors) if body.details else None
     if errors:
         return errors_response(422, errors)
 
@@ -206,6 +319,12 @@ def create_receipt(body: NewReceipt):
         vendor=clean["vendor"], receipt_date=date.fromisoformat(clean["receipt_date"]),
         total=clean["total"], currency=body.currency,
         raw_vendor=raw.get("vendor"), raw_date=raw.get("date"), raw_total=raw.get("total"))
+    receipt.items = []  # set explicitly: the object is read after its session is closed
+    if details:
+        for column in ("ht", "tva", "tva_rate", "ttc", "ice", "invoice_no", "phone"):
+            setattr(receipt, column, details[column])
+        receipt.items = [ReceiptItem(position=position, **row)
+                         for position, row in enumerate(details["items"], start=1)]
     with app.state.Session.begin() as session:  # commits at the end of the block
         session.add(receipt)
     return receipt_json(receipt)

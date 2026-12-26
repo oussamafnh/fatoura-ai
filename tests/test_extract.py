@@ -1,5 +1,5 @@
 """Tests for src/extract.py. All receipts here are made up (no real receipt content)."""
-from src.extract import (extract_date, extract_fields, extract_total, extract_vendor,
+from src.extract import (extract_currency, extract_date, extract_fields, extract_total, extract_vendor,
                          find_amounts, find_dates, group_lines, clean_items,
                          is_vendor_candidate, parse_amount)
 
@@ -246,3 +246,43 @@ def test_vendor_repeated_name_and_spelled_out_form():
     p = [piece("zoom", 900, 10, h=60), piece("zedoil", 50, 90, h=64),
          piece("ZED-Oil", 50, 900), piece("ZED-Oil", 50, 940)]
     assert fields(p)["vendor"] == "ZED-Oil"
+
+
+# ---- currency
+def rows(*texts):
+    return [piece(t, 30, 40 + 60 * i) for i, t in enumerate(texts)]
+
+
+def test_currency_mad_spellings():
+    assert extract_currency(rows("SHOP", "TOTAL 123,50 MAD")) == "MAD"
+    assert extract_currency(rows("SHOP", "TOTAL 123,50 DH")) == "MAD"
+    assert extract_currency(rows("SHOP", "TOTAL 123,50 DHS")) == "MAD"
+    assert extract_currency(rows("SHOP", "TOTAL 123,50DH")) == "MAD"
+    assert extract_currency(rows("SHOP", "المجموع 123,50 \u062f\u0631\u0647\u0645")) == "MAD"
+
+
+def test_currency_usd_and_eur():
+    assert extract_currency(rows("SHOP", "TOTAL $ 12.50")) == "USD"
+    assert extract_currency(rows("SHOP", "TOTAL 12.50 USD")) == "USD"
+    assert extract_currency(rows("SHOP", "TOTAL 12.50 \u20ac")) == "EUR"
+    assert extract_currency(rows("SHOP", "TOTAL 12.50 EUR")) == "EUR"
+
+
+def test_currency_none_and_tie():
+    assert extract_currency(rows("SHOP", "TOTAL 12.50")) is None
+    assert extract_currency(rows("A $", "B EUR")) is None
+
+
+def test_currency_whole_tokens_only():
+    assert extract_currency(rows("MADAME DUPONT", "MADE IN CHINA", "ADHESIF 5.00")) is None
+
+
+def test_currency_total_line_beats_stray_symbol():
+    lines = rows("PRIX $ 3.00", "PRIX $ 4.00", "TOTAL 7.00 MAD")
+    assert extract_currency(lines) == "MAD"
+
+
+def test_currency_odd_input_never_raises():
+    assert extract_currency([]) is None
+    assert extract_currency(None) is None
+    assert extract_currency([{"text": ""}, {"box": 3}, {"text": None}]) is None

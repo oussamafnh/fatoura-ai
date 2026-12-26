@@ -7,8 +7,9 @@ import os
 from datetime import date, datetime
 from pathlib import Path
 
-from sqlalchemy import Date, DateTime, Numeric, String, Text, create_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from sqlalchemy import (Date, DateTime, ForeignKey, Numeric, String, Text, create_engine, inspect,
+                        text)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_FILE = ROOT / ".env"
@@ -36,6 +37,32 @@ class Receipt(Base):
     raw_vendor: Mapped[str | None] = mapped_column(Text)
     raw_date: Mapped[str | None] = mapped_column(Text)
     raw_total: Mapped[str | None] = mapped_column(Text)
+    # Extra details, all optional. Added to old databases by add_missing_columns().
+    ht: Mapped[float | None] = mapped_column(Numeric(14, 2, asdecimal=False))
+    tva: Mapped[float | None] = mapped_column(Numeric(14, 2, asdecimal=False))
+    tva_rate: Mapped[float | None] = mapped_column(Numeric(5, 2, asdecimal=False))
+    ttc: Mapped[float | None] = mapped_column(Numeric(14, 2, asdecimal=False))
+    ice: Mapped[str | None] = mapped_column(String(15))
+    invoice_no: Mapped[str | None] = mapped_column(Text)
+    phone: Mapped[str | None] = mapped_column(Text)
+    items: Mapped[list["ReceiptItem"]] = relationship(
+        back_populates="receipt", cascade="all, delete-orphan", order_by="ReceiptItem.position",
+        lazy="selectin")
+
+
+class ReceiptItem(Base):
+    """One line of a receipt. Deleted together with its receipt."""
+    __tablename__ = "receipt_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    receipt_id: Mapped[int] = mapped_column(ForeignKey("receipts.id", ondelete="CASCADE"),
+                                            index=True)
+    position: Mapped[int] = mapped_column()
+    description: Mapped[str | None] = mapped_column(Text)
+    qty: Mapped[float | None] = mapped_column(Numeric(14, 3, asdecimal=False))
+    unit_price: Mapped[float | None] = mapped_column(Numeric(14, 2, asdecimal=False))
+    amount: Mapped[float | None] = mapped_column(Numeric(14, 2, asdecimal=False))
+    receipt: Mapped[Receipt] = relationship(back_populates="items")
 
 
 def _value_from_env_file(name):
@@ -60,6 +87,24 @@ def database_url():
     return url
 
 
+def add_missing_columns(engine):
+    """Upgrade an older database in place: add the columns it does not have yet.
+
+    Safe to run at every start: it only issues ALTER TABLE ... ADD COLUMN for a
+    column that is missing, and never drops, rewrites or copies any data. New
+    tables (receipt_items) are made by create_all(), which skips existing ones.
+    """
+    existing = {column["name"] for column in inspect(engine).get_columns(Receipt.__tablename__)}
+    prepare = engine.dialect.identifier_preparer
+    with engine.begin() as connection:
+        for column in Receipt.__table__.columns:
+            if column.name not in existing:
+                kind = column.type.compile(dialect=engine.dialect)
+                connection.execute(text(
+                    f"ALTER TABLE {prepare.quote(Receipt.__tablename__)} "
+                    f"ADD COLUMN {prepare.quote(column.name)} {kind}"))
+
+
 def open_database():
     """Connect, create the tables if needed. Returns (engine, session factory)."""
     url = database_url()
@@ -72,6 +117,7 @@ def open_database():
         # hide_parameters keeps receipt values out of error messages and logs.
         engine = create_engine(url, hide_parameters=True, **options)
         Base.metadata.create_all(engine)
+        add_missing_columns(engine)
     except Exception as error:
         # "from None": the original message could contain parts of the URL (password).
         raise RuntimeError(
