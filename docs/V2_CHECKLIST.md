@@ -11,8 +11,8 @@ Status of V1: OCR plus rules for vendor, date and total, a Streamlit app, a Fast
 
 ## 1. Data science (the CV part)
 
-- [ ] OCR the SROIE test split and score it, so the baseline numbers are complete (only 60 validation receipts are scored today).
-- [ ] Milestone 5: fine-tune a layout model (for example LayoutLMv3) and compare it with the rule baseline on the same test set.
+- [x] OCR the SROIE test split and score it (results/baseline_fast.md).
+- [x] Milestone 5, first run: LayoutLMv3 fine-tuned on SROIE train, scored once on SROIE test (results/layoutlm.md). It beats the rules on SROIE (macro F1 0.76 vs 0.66) but fails on Moroccan receipts. Next: Moroccan training data.
 - [ ] Improve vendor detection. Latest scores: vendor F1 0.81 on Moroccan dev, 0.37 on the SROIE validation sample.
 - [ ] Label more Moroccan receipts. The locked test set has only 10, so each score moves in steps of 10 points.
 - [ ] Error analysis: list the failure types and show examples without private data.
@@ -21,7 +21,7 @@ Status of V1: OCR plus rules for vendor, date and total, a Streamlit app, a Fast
 
 ## 2. Speed
 
-- [ ] OCR takes 2 to 3 minutes per real receipt on CPU. Find the cause and test options (image size, lighter OCR models, GPU).
+- [x] OCR speed: about 13 s per receipt now (small models). Vendor accuracy on Moroccan dev dropped from 17/21 to 13/21.
 - [ ] Ask before installing anything large (a GPU setup is a multi-gigabyte download).
 
 ## 3. Product fields

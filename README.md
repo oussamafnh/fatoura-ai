@@ -47,6 +47,7 @@ Tests (OCR faked): `.venv\Scripts\python.exe -m pytest tests/test_api.py -q`
 | pypdfium2 | BSD-3-Clause / Apache-2.0 (plus dependency licenses) |
 | PaddleOCR | Apache-2.0 (to confirm at install) |
 | Datasets (SROIE / CORD) | To check at milestone 2 |
+| LayoutLMv3 base model (`microsoft/layoutlmv3-base`) | CC BY-NC-SA 4.0 (non-commercial, share-alike): fine for study and a portfolio, not for a commercial product. Fine-tuned weights inherit it. |
 
 ## Results
 None yet. Every number here will come from code that ran.

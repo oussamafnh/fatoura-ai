@@ -46,6 +46,8 @@ fatoura-ai/
     preprocess.py           Turns PDF pages into images (no image cleaning yet)
     ocr.py                  PaddleOCR: run_ocr(image_path)
     extract.py              Vendor, date, total extraction
+    layout_data.py          Marks each OCR word as vendor, date, total or other (training data)
+    layout_model.py         Trains and runs LayoutLMv3 to find vendor, date and total
     validate.py             Checks on extracted fields
     evaluate.py             F1 per field on the test set
     storage.py              SQLite storage
@@ -59,6 +61,7 @@ fatoura-ai/
     test_evaluate.py        Scorer tests
     test_storage.py         Database tests
     test_validate.py        Field check tests
+    test_layout_data.py     Word-marking tests on made-up receipts
     test_app.py             Streamlit app tests (OCR faked)
     test_api.py             API tests (OCR faked)
   docs/
@@ -71,6 +74,8 @@ fatoura-ai/
     run_baseline_fast.py    Same scoring with the fast OCR text (writes baseline_fast.md)
     baseline.md             Baseline F1 per field (numbers only)
     baseline_fast.md        Scores with the fast OCR, including SROIE val and test
+    run_layoutlm.py         Trains LayoutLMv3 and scores it against the rules (writes layoutlm.md)
+    layoutlm.md             Rules vs LayoutLMv3 scores (numbers only)
     ocr_demo.png            OCR boxes drawn on the fake sample receipt
     data_choice.md          SROIE vs CORD comparison and choice
     data_report.md          SROIE counts, label problems, split recipe
